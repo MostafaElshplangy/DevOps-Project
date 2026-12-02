@@ -1,0 +1,41 @@
+from rest_framework.permissions import BasePermission
+
+
+class IsAdmin(BasePermission):
+	"""Allow admin users."""
+
+	def has_permission(self, request, view):
+		user = getattr(request, "user", None)
+		return bool(user and user.is_authenticated and getattr(user, "role", None) == "admin")
+
+
+class IsSeller(BasePermission):
+	"""Allow seller users."""
+
+	def has_permission(self, request, view):
+		user = getattr(request, "user", None)
+		return bool(user and user.is_authenticated and getattr(user, "role", None) == "seller")
+
+
+class IsCustomer(BasePermission):
+	"""Allow customer users."""
+
+	def has_permission(self, request, view):
+		user = getattr(request, "user", None)
+		return bool(user and user.is_authenticated and getattr(user, "role", None) == "customer")
+
+
+class IsAdminUser(BasePermission):
+	"""Allow access only to admin users (staff/superuser/role=admin)."""
+
+	message = "Admin privileges are required."
+
+	def has_permission(self, request, view):
+		user = getattr(request, "user", None)
+		if not user or not user.is_authenticated:
+			return False
+		return bool(
+			getattr(user, "is_staff", False)
+			or getattr(user, "is_superuser", False)
+			or getattr(user, "role", None) == "admin"
+		)

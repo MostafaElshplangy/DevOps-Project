@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novacart-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: novacart-frontend
+  template:
+    metadata:
+      labels:
+        app: novacart-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: mostafaelshplangy/novacart-frontend:latest
+        ports:
+        - containerPort: 80
+        resources:
+          limits:
+            memory: "256Mi"
+            cpu: "250m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: novacart-frontend
+  ports:
+  - port: 80
+    targetPort: 80

@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novacart-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: novacart-backend
+  template:
+    metadata:
+      labels:
+        app: novacart-backend
+    spec:
+      containers:
+      - name: backend
+        image: mostafaelshplangy/novacart-backend:latest
+        ports:
+        - containerPort: 8000
+        resources:
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+spec:
+  selector:
+    app: novacart-backend
+  ports:
+  - port: 8000
+    targetPort: 8000

@@ -1,0 +1,126 @@
+<div class="glass-body">
+  <div class="circle circle-1"></div>
+  <div class="circle circle-2"></div>
+
+  <div class="products-page">
+    <!-- Page Header -->
+    <div class="products-header">
+      <div class="header-left">
+        <h2>🛍️ Products</h2>
+        <span class="product-count" *ngIf="!loading">{{ totalCount }} items</span>
+      </div>
+
+      <div class="header-controls">
+        <!-- Search -->
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            [formControl]="searchControl"
+            placeholder="Search products..."
+            class="glass-input"
+          />
+        </div>
+
+        <!-- Ordering -->
+        <select [(ngModel)]="selectedOrdering" (change)="onOrderingChange()" class="glass-select">
+          <option *ngFor="let opt of orderingOptions" [value]="opt.value">{{ opt.label }}</option>
+        </select>
+      </div>
+    </div>
+    <!-- Category Filters -->
+    <div class="category-filters" *ngIf="categories.length > 0">
+      <button 
+        class="glass-btn category-chip" 
+        [class.active]="selectedCategoryId === null"
+        (click)="onCategorySelect(null)"
+      >
+        All Products
+      </button>
+      <button 
+        class="glass-btn category-chip" 
+        *ngFor="let cat of categories"
+        [class.active]="selectedCategoryId === cat.id"
+        (click)="onCategorySelect(cat.id)"
+      >
+        {{ cat.name }}
+      </button>
+    </div>
+
+    <!-- Error -->
+    <div class="glass-container error-state" *ngIf="error">
+      <p class="error">❌ {{ error }}</p>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div class="products-grid" *ngIf="loading">
+      <div class="glass-skeleton-card" *ngFor="let i of [1,2,3,4,5,6,7,8]">
+        <div class="skeleton-img"></div>
+        <div class="skeleton-body">
+          <div class="skeleton-line long"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="products-grid" *ngIf="!loading && products.length > 0">
+      <div
+        class="glass-product-card"
+        *ngFor="let product of products"
+        (click)="goToDetail(product.id)"
+      >
+        <!-- Image -->
+        <div class="product-image-wrapper">
+          <img
+            *ngIf="product.primary_image"
+            [src]="product.primary_image.image"
+            [alt]="product.name"
+            class="product-img"
+          />
+          <div class="no-image" *ngIf="!product.primary_image">
+            <span>🛍️</span>
+          </div>
+          <span class="out-of-stock-badge" *ngIf="!product.is_in_stock">Out of Stock</span>
+        </div>
+
+        <!-- Info -->
+        <div class="product-info">
+          <span class="product-category">{{ product.category_name }}</span>
+          <h3 class="product-name">{{ product.name }}</h3>
+          <div class="product-footer">
+            <span class="product-price">${{ product.price }}</span>
+            <ng-container *ngIf="product.is_in_stock; else outOfStockBadge">
+              <span class="stock-badge in-stock" *ngIf="product.stock_quantity > 3">
+                In Stock
+              </span>
+              <span class="stock-badge low-stock" *ngIf="product.stock_quantity <= 3">
+                ⚠️ Only {{ product.stock_quantity }} left
+              </span>
+            </ng-container>
+            <ng-template #outOfStockBadge>
+              <span class="stock-badge no-stock">
+                Sold Out
+              </span>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div class="glass-container empty-state" *ngIf="!loading && products.length === 0">
+      <span style="font-size: 3rem; margin-bottom: 1rem; display: block;">📦</span>
+      <h3 style="color: #fff;">No products found</h3>
+      <p style="color: rgba(255,255,255,0.7);">Try a different search term or clear the filters.</p>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" *ngIf="totalPages > 1 && !loading">
+      <button class="glass-btn" (click)="prevPage()" [disabled]="currentPage === 1">← Prev</button>
+      <span class="page-info">Page {{ currentPage }} of {{ totalPages }}</span>
+      <button class="glass-btn" (click)="nextPage()" [disabled]="currentPage === totalPages">Next →</button>
+    </div>
+
+  </div>
+</div>

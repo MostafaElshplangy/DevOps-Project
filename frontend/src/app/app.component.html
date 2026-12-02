@@ -1,0 +1,7 @@
+<app-navbar *ngIf="showHeaderFooter"></app-navbar>
+
+<main [ngClass]="{'app-content': showHeaderFooter}">
+  <router-outlet></router-outlet>
+</main>
+
+<app-footer *ngIf="showHeaderFooter"></app-footer>
