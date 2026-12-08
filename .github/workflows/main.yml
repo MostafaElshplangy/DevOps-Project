@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: novacart-production
+  group: novacart-ci
   cancel-in-progress: false
 
 env:
@@ -19,48 +19,44 @@ env:
 
 jobs:
   build-and-deploy:
-    name: Build, Push and Deploy
-    runs-on: [self-hosted, linux, x64]
+    name: Build, Push and Deploy to Minikube
+    runs-on: ubuntu-latest
 
     steps:
       # 1. Checkout
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. Verify local environment
-      - name: Check Docker and Minikube
+      # 2. Start temporary Minikube cluster
+      - name: Start Minikube
+        uses: medyagh/setup-minikube@v0.0.21
+        with:
+          driver: docker
+          cpus: 2
+          memory: 4000m
+          cache: true
+
+      # 3. Verify Kubernetes
+      - name: Verify Minikube
         shell: bash
         run: |
           set -e
-
-          command -v docker
-          command -v kubectl
-          command -v minikube
-
-          docker info
-          minikube status
-
-          CURRENT_CONTEXT=$(kubectl config current-context)
-
-          if [ "$CURRENT_CONTEXT" != "minikube" ]; then
-            echo "ERROR: kubectl is not using Minikube context."
-            exit 1
-          fi
-
+          kubectl config current-context
           kubectl get nodes
+          kubectl get pods -A
 
-      # 3. Docker Buildx
+      # 4. Set up Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # 4. Docker Hub Login
+      # 5. Login to Docker Hub
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # 5. Build and Push Backend
+      # 6. Build and Push Backend
       - name: Build and Push Backend
         uses: docker/build-push-action@v6
         with:
@@ -73,7 +69,7 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-      # 6. Build and Push Frontend
+      # 7. Build and Push Frontend
       - name: Build and Push Frontend
         uses: docker/build-push-action@v6
         with:
@@ -86,54 +82,84 @@ jobs:
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
-      # 7. Validate Kubernetes manifests
-      - name: Validate Kubernetes Manifests
+      # 8. Configure Docker Hub credentials for Kubernetes
+      - name: Configure Kubernetes Image Pull Secret
+        shell: bash
         run: |
+          set -e
+
+          kubectl create secret docker-registry dockerhub-secret \
+            --docker-server=https://index.docker.io/v1/ \
+            --docker-username="${{ secrets.DOCKER_USERNAME }}" \
+            --docker-password="${{ secrets.DOCKER_PASSWORD }}" \
+            --docker-email="unused@example.com" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+          kubectl patch serviceaccount default \
+            -p '{"imagePullSecrets":[{"name":"dockerhub-secret"}]}'
+
+      # 9. Validate Kubernetes manifests
+      - name: Validate Kubernetes Manifests
+        shell: bash
+        run: |
+          set -e
+
           kubectl apply --dry-run=client \
             -f infrastructure/k8s/backend-deployment.yaml
 
           kubectl apply --dry-run=client \
             -f infrastructure/k8s/frontend-deployment.yaml
 
-      # 8. Deploy Kubernetes manifests
+      # 10. Deploy Backend and Frontend with unique image tags
       - name: Apply Kubernetes Manifests
+        shell: bash
         run: |
-          kubectl apply -f infrastructure/k8s/backend-deployment.yaml
-          kubectl apply -f infrastructure/k8s/frontend-deployment.yaml
+          set -e
 
-      # 9. Update Backend Image
+          sed "s|${BACKEND_IMAGE}:latest|${BACKEND_IMAGE}:sha-${GITHUB_SHA}|g" \
+            infrastructure/k8s/backend-deployment.yaml | kubectl apply -f -
+
+          sed "s|${FRONTEND_IMAGE}:latest|${FRONTEND_IMAGE}:sha-${GITHUB_SHA}|g" \
+            infrastructure/k8s/frontend-deployment.yaml | kubectl apply -f -
+
+      # 11. Backend Rollout
       - name: Deploy Backend
         shell: bash
         run: |
           set -e
 
-          kubectl set image deployment/novacart-backend \
-            backend=${BACKEND_IMAGE}:sha-${GITHUB_SHA}
-
           if ! kubectl rollout status deployment/novacart-backend \
             --timeout=180s; then
+
+            echo "Backend deployment failed. Rolling back..."
             kubectl rollout undo deployment/novacart-backend || true
+            kubectl get pods -o wide
+            kubectl describe deployment novacart-backend
             exit 1
           fi
 
-      # 10. Update Frontend Image
+      # 12. Frontend Rollout
       - name: Deploy Frontend
         shell: bash
         run: |
           set -e
 
-          kubectl set image deployment/novacart-frontend \
-            frontend=${FRONTEND_IMAGE}:sha-${GITHUB_SHA}
-
           if ! kubectl rollout status deployment/novacart-frontend \
             --timeout=180s; then
+
+            echo "Frontend deployment failed. Rolling back..."
             kubectl rollout undo deployment/novacart-frontend || true
+            kubectl get pods -o wide
+            kubectl describe deployment novacart-frontend
             exit 1
           fi
 
-      # 11. Deployment Verification
+      # 13. Deployment Verification
       - name: Verify Deployment
+        shell: bash
         run: |
+          set -e
+
           echo "===== Deployments ====="
           kubectl get deployments
 
@@ -143,4 +169,15 @@ jobs:
           echo "===== Services ====="
           kubectl get services
 
-          echo "NovaCart deployment completed successfully!"
+          echo "===== Backend Image ====="
+          kubectl get deployment novacart-backend \
+            -o jsonpath='{.spec.template.spec.containers[0].image}'
+
+          echo
+
+          echo "===== Frontend Image ====="
+          kubectl get deployment novacart-frontend \
+            -o jsonpath='{.spec.template.spec.containers[0].image}'
+
+          echo
+          echo "NovaCart CI/CD completed successfully!"
