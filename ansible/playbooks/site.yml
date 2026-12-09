@@ -1,0 +1,20 @@
+---
+- name: Configure and Deploy NovaCart Environment
+  hosts: local
+  become: false
+  gather_facts: true
+
+  roles:
+    - common
+    - docker
+    - deploy
+
+  tasks:
+    - name: Display system information
+      ansible.builtin.debug:
+        msg:
+          - "Hostname: {{ ansible_facts['hostname'] }}"
+          - "Operating System: {{ ansible_facts['distribution'] }}"
+          - "OS Version: {{ ansible_facts['distribution_version'] }}"
+          - "Architecture: {{ ansible_facts['architecture'] }}"
+          - "Python Version: {{ ansible_facts['python_version'] }}"

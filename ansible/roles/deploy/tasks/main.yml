@@ -1,0 +1,195 @@
+---
+# 1. Validate Docker Compose Configuration
+
+- name: Validate NovaCart Docker Compose configuration
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - config
+      - --quiet
+    chdir: "{{ playbook_dir }}/../.."
+  changed_when: false
+
+
+# 2. Start PostgreSQL
+
+- name: Start PostgreSQL database
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - up
+      - -d
+      - postgres_db
+    chdir: "{{ playbook_dir }}/../.."
+  register: postgres_up
+  changed_when: >
+    'Created' in (postgres_up.stdout + postgres_up.stderr)
+    or 'Recreated' in (postgres_up.stdout + postgres_up.stderr)
+    or 'Started' in (postgres_up.stdout + postgres_up.stderr)
+
+
+# 3. Wait for PostgreSQL
+
+- name: Wait for PostgreSQL to become ready
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - exec
+      - -T
+      - postgres_db
+      - pg_isready
+      - -U
+      - novacart_user
+      - -d
+      - novacart
+    chdir: "{{ playbook_dir }}/../.."
+  register: postgres_ready
+  changed_when: false
+  retries: 20
+  delay: 3
+  until: postgres_ready.rc == 0
+
+
+# 4. Start Backend Without Forced Build
+
+- name: Start Backend
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - up
+      - -d
+      - backend
+    chdir: "{{ playbook_dir }}/../.."
+  register: backend_up
+  changed_when: >
+    'Created' in (backend_up.stdout + backend_up.stderr)
+    or 'Recreated' in (backend_up.stdout + backend_up.stderr)
+    or 'Started' in (backend_up.stdout + backend_up.stderr)
+
+
+# 5. Wait for Backend
+
+- name: Wait for Backend port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 8000
+    state: started
+    delay: 3
+    timeout: 180
+
+
+# 6. Configure Media and Demo Data
+
+- name: Configure NovaCart media and demo data
+  ansible.builtin.import_tasks: media.yml
+
+
+# 7. Start Frontend Without Forced Build
+
+- name: Start Frontend
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - up
+      - -d
+      - frontend
+    chdir: "{{ playbook_dir }}/../.."
+  register: frontend_up
+  changed_when: >
+    'Created' in (frontend_up.stdout + frontend_up.stderr)
+    or 'Recreated' in (frontend_up.stdout + frontend_up.stderr)
+    or 'Started' in (frontend_up.stdout + frontend_up.stderr)
+
+
+# 8. Wait for Frontend
+
+- name: Wait for Frontend port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 80
+    state: started
+    delay: 3
+    timeout: 180
+
+
+# 9. Verify Frontend
+
+- name: Verify NovaCart Frontend HTTP response
+  ansible.builtin.uri:
+    url: http://127.0.0.1/
+    method: GET
+    status_code: 200
+  register: frontend_response
+  retries: 10
+  delay: 3
+  until: frontend_response.status | default(0) == 200
+  changed_when: false
+
+
+# 10. Verify Product Image
+
+- name: Verify NovaCart product image HTTP response
+  ansible.builtin.uri:
+    url: http://127.0.0.1/media/products/nova-x-smartphone.jpg
+    method: GET
+    status_code: 200
+  changed_when: false
+
+
+# 11. Get Containers Status
+
+- name: Get NovaCart containers status
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - ps
+    chdir: "{{ playbook_dir }}/../.."
+  register: novacart_status
+  changed_when: false
+
+
+# 12. Display Deployment Result
+
+- name: Display NovaCart deployment result
+  ansible.builtin.debug:
+    msg:
+      - "NovaCart deployment completed successfully."
+      - "Frontend: HTTP 200"
+      - "Product image: HTTP 200"
+
+
+# 13. Display Containers Status
+
+- name: Display NovaCart containers status
+  ansible.builtin.debug:
+    var: novacart_status.stdout_lines
