@@ -1,58 +1,20 @@
 ---
 - name: Apply Django database migrations
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -f
-      - infrastructure/docker-compose.yml
-      - -f
-      - ansible/roles/deploy/files/docker-compose.override.yml
-      - exec
-      - -T
-      - backend
-      - python
-      - manage.py
-      - migrate
-      - --fake-initial
-      - --noinput
+    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, exec, -T, backend, python, manage.py, migrate, --fake-initial, --noinput]
     chdir: "{{ playbook_dir }}/../.."
   register: django_migrations
   changed_when: "'Applying ' in django_migrations.stdout"
 
 - name: Create product media directory
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -f
-      - infrastructure/docker-compose.yml
-      - -f
-      - ansible/roles/deploy/files/docker-compose.override.yml
-      - exec
-      - -T
-      - backend
-      - mkdir
-      - -p
-      - /app/media/products
+    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, exec, -T, backend, mkdir, -p, /app/media/products]
     chdir: "{{ playbook_dir }}/../.."
   changed_when: false
 
 - name: Check existing product images
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -f
-      - infrastructure/docker-compose.yml
-      - -f
-      - ansible/roles/deploy/files/docker-compose.override.yml
-      - exec
-      - -T
-      - backend
-      - test
-      - -f
-      - "/app/media/products/{{ item }}"
+    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, exec, -T, backend, test, -f, "/app/media/products/{{ item }}"]
     chdir: "{{ playbook_dir }}/../.."
   loop:
     - nova-x-smartphone.jpg
@@ -62,9 +24,9 @@
     - wireless-headphones.jpg
   register: product_image_checks
   changed_when: false
-  failed_when: false
+  failed_when: product_image_checks.rc not in [0, 1]
 
-- name: Copy missing product images to Docker media volume
+- name: Copy missing product images
   ansible.builtin.command:
     argv:
       - docker
@@ -74,25 +36,15 @@
       - -f
       - ansible/roles/deploy/files/docker-compose.override.yml
       - cp
-      - "{{ playbook_dir }}/../roles/deploy/files/product-images/{{ item.item }}"
+      - "{{ role_path }}/files/product-images/{{ item.item }}"
       - "backend:/app/media/products/{{ item.item }}"
     chdir: "{{ playbook_dir }}/../.."
   loop: "{{ product_image_checks.results }}"
-  when: item.rc != 0
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc == 1
 
 - name: Seed NovaCart demo data
-  ansible.builtin.shell:
-    cmd: >-
-      docker compose
-      -f infrastructure/docker-compose.yml
-      -f ansible/roles/deploy/files/docker-compose.override.yml
-      exec -T backend python manage.py shell
-      < ansible/roles/deploy/files/seed_novacart.py
-    chdir: "{{ playbook_dir }}/../.."
-  register: novacart_seed
-  changed_when: "'Created:' in novacart_seed.stdout"
-
-- name: Verify NovaCart products and images
   ansible.builtin.command:
     argv:
       - docker
@@ -108,6 +60,41 @@
       - manage.py
       - shell
       - -c
-      - "from apps.products.models import Product, ProductImage; p=Product.objects.filter(sku__startswith='DEMO-', is_deleted=False).count(); i=ProductImage.objects.filter(product__sku__startswith='DEMO-', is_primary=True).count(); print(f'Products: {p}; Primary images: {i}'); assert p == 5 and i == 5"
+      - "import sys; exec(compile(sys.stdin.read(), 'seed_novacart.py', 'exec'))"
+    stdin: "{{ lookup('ansible.builtin.file', role_path + '/files/seed_novacart.py') }}"
+    chdir: "{{ playbook_dir }}/../.."
+  register: novacart_seed
+  changed_when: "'SEED_CHANGED=1' in novacart_seed.stdout"
+  failed_when: >
+    novacart_seed.rc != 0
+    or ('SEED_CHANGED=0' not in novacart_seed.stdout
+    and 'SEED_CHANGED=1' not in novacart_seed.stdout)
+
+- name: Display seed report
+  ansible.builtin.debug:
+    var: novacart_seed.stdout_lines
+
+- name: Verify demo products and associated images
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - infrastructure/docker-compose.yml
+      - -f
+      - ansible/roles/deploy/files/docker-compose.override.yml
+      - exec
+      - -T
+      - backend
+      - python
+      - manage.py
+      - shell
+      - -c
+      - >-
+        from apps.products.models import Product;
+        skus=['DEMO-PHONE-001','DEMO-LAPTOP-001','DEMO-ROBOT-001','DEMO-KEYBOARD-001','DEMO-HEADPHONES-001'];
+        products=list(Product.objects.filter(sku__in=skus));
+        assert len(products)==5 and all(p.images.exists() for p in products);
+        print('All five demo products have associated images')
     chdir: "{{ playbook_dir }}/../.."
   changed_when: false

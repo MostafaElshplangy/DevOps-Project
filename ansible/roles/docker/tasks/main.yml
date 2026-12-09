@@ -1,7 +1,10 @@
 ---
-- name: Install Docker Compose V2
+- name: Install Docker Engine and required plugins
   ansible.builtin.apt:
-    name: docker-compose-v2
+    name:
+      - docker.io
+      - docker-compose-v2
+      - docker-buildx
     state: present
   become: true
 
@@ -12,11 +15,24 @@
     enabled: true
   become: true
 
+- name: Verify Docker Engine installation
+  ansible.builtin.command: docker --version
+  register: docker_version
+  changed_when: false
+
 - name: Verify Docker Compose installation
   ansible.builtin.command: docker compose version
   register: compose_version
   changed_when: false
 
-- name: Display Docker Compose version
+- name: Verify Docker Buildx installation
+  ansible.builtin.command: docker buildx version
+  register: buildx_version
+  changed_when: false
+
+- name: Display Docker environment versions
   ansible.builtin.debug:
-    msg: "{{ compose_version.stdout }}"
+    msg:
+      - "{{ docker_version.stdout }}"
+      - "{{ compose_version.stdout }}"
+      - "{{ buildx_version.stdout }}"
