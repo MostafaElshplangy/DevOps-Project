@@ -1,10 +1,17 @@
+---
 services:
   backend:
     environment:
       - ALLOWED_HOSTS=localhost,127.0.0.1
       - DEBUG=True
+    ports: !override
+      - "127.0.0.1:8000:8000"
     volumes:
       - novacart_media:/app/media
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:80:80"
 
 volumes:
   novacart_media:
