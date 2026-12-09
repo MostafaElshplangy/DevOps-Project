@@ -1,0 +1,10 @@
+services:
+  backend:
+    environment:
+      - ALLOWED_HOSTS=localhost,127.0.0.1
+      - DEBUG=True
+    volumes:
+      - novacart_media:/app/media
+
+volumes:
+  novacart_media:
