@@ -91,7 +91,7 @@ jobs:
             docker info --format 'Server={{.ServerVersion}} Driver={{.Driver}}' || true
             echo "===== RECENT DOCKER EVENTS ====="
             timeout 8s docker events --since 5m --until "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --format '{{.Time}} {{.Type}} {{.Action}} {{.Actor.Attributes.name}}' | tail -60 || true
-            echo "===== NEXT.JS CONTAINERS AT $(date -u +%H:%M:%S) ====="
+            echo "===== NEXT.JS CONTAINERS LIVE CHECK $(date -u +%H:%M:%S) ====="
             docker ps -a --filter name=novacart-nextjs --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
             echo "===== NEXT.JS COMPOSE STATUS ====="
             if [ -f "$HOME/.novacart-nextjs.env" ] && [ -f "$HOME/DevOps-Project/nextjs-storefront/docker-compose.yml" ]; then
