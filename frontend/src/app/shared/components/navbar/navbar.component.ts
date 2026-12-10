@@ -1,5 +1,5 @@
 import { Component } from "@angular/core";
-import { Router, RouterLink, RouterLinkActive } from "@angular/router";
+import { Router } from "@angular/router";
 import { AuthService } from "../../../core/services/auth.service";
 
 @Component({
@@ -8,13 +8,20 @@ import { AuthService } from "../../../core/services/auth.service";
   styleUrls: ["./navbar.component.scss"],
 })
 export class NavbarComponent {
-  constructor(
-    public authService: AuthService,
-    private router: Router,
-  ) {}
+  isMenuOpen = false;
 
-  // handle logout flow
+  constructor(public authService: AuthService, private router: Router) {}
+
+  toggleMenu(): void {
+    this.isMenuOpen = !this.isMenuOpen;
+  }
+
+  closeMenu(): void {
+    this.isMenuOpen = false;
+  }
+
   onLogout(): void {
+    this.closeMenu();
     this.authService.logout();
     this.router.navigate(["/login"]);
   }
