@@ -8,6 +8,7 @@ See ``.env.example`` in the repository root for the full list of variables.
 
 import os
 import warnings
+from django.core.exceptions import ImproperlyConfigured
 from datetime import timedelta
 from pathlib import Path
 
@@ -36,11 +37,13 @@ SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-change-me")
 DEBUG = env_bool("DEBUG", False)
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS") or ["localhost", "127.0.0.1"]
 
-if not DEBUG and SECRET_KEY == "django-insecure-change-me":
-    warnings.warn(
-        "SECRET_KEY is still the insecure default. Set a strong SECRET_KEY "
-        "in the environment before exposing this application.",
-        RuntimeWarning,
+if not DEBUG and (
+    SECRET_KEY == "django-insecure-change-me"
+    or SECRET_KEY.startswith("change-me")
+    or len(SECRET_KEY) < 50
+):
+    raise ImproperlyConfigured(
+        "A strong SECRET_KEY (at least 50 characters) is required when DEBUG=False."
     )
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
