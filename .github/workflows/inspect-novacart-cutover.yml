@@ -61,6 +61,10 @@ jobs:
             fi
             echo "===== ALL HOST LISTENERS ====="
             sudo ss -lntp || true
+            echo "===== ACTIVE DEPLOY PROCESSES ====="
+            ps -eo pid,etime,args | grep -E 'docker compose|docker build|git fetch|git reset|drone-ssh|novacart-nextjs' | grep -v grep || true
+            echo "===== NEXT.JS ENV FILE STATUS ====="
+            if [ -f "$HOME/.novacart-nextjs.env" ]; then stat -c '%a %U %G %n' "$HOME/.novacart-nextjs.env"; else echo "NOT CREATED"; fi
             echo "===== NEXT.JS CONTAINERS ====="
             docker ps -a --filter name=novacart-nextjs --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
             echo "===== NEXT.JS COMPOSE STATUS ====="
