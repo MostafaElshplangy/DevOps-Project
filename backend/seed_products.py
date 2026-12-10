@@ -7,8 +7,11 @@ django.setup()
 
 from django.contrib.auth import get_user_model
 from decimal import Decimal
+from pathlib import Path
+from django.conf import settings
+from django.utils.text import slugify
 from apps.products.models import Category, Product, ProductImage
-from apps.sellers.models import SellerProfile
+from django.utils.text import slugify
 from django.db import transaction
 
 User = get_user_model()
@@ -32,33 +35,47 @@ for i, cat_data in enumerate(categories_data):
     cat, created = Category.objects.get_or_create(
         name=cat_data["name"],
         defaults={
-            "slug": cat_data["name"].lower().replace(" ", "-"),
+            "slug": slugify(cat_data["name"]),
             "description": cat_data["description"],
             "is_active": True,
         }
     )
+    desired_slug = slugify(cat_data["name"])
+    if (not cat.is_active or cat.description != cat_data["description"]
+            or cat.slug != desired_slug):
+        cat.is_active = True
+        cat.description = cat_data["description"]
+        cat.slug = desired_slug
+        cat.save(update_fields=["is_active", "description", "slug", "updated_at"])
     if created:
         print(f"   ✅ Created category: {cat.name}")
     else:
-        print(f"   ⚠️ Category already exists: {cat.name}")
+        print(f"   ⚠️ Reused category: {cat.name}")
     categories.append(cat)
 
-# === 2. Create/Seller ===
-print("\n[2/5] Creating Seller...")
-seller_email = "demo-seller@novacart.local"
-seller_user, _ = User.objects.get_or_create(
+# === 2. Create an inactive catalog owner ===
+# Product.seller points directly to User.
+# This account is deliberately unable to log in and has no staff privileges.
+print("\\n[2/5] Preparing catalog owner...")
+seller_email = "catalog-owner@novacart.invalid"
+seller_user, seller_created = User.objects.get_or_create(
     email=seller_email,
     defaults={
-        "password": "demo12345",
         "role": "seller",
-        "first_name": "Demo",
-        "last_name": "Seller",
-        "is_staff": True,
+        "first_name": "Catalog",
+        "last_name": "Owner",
+        "is_active": False,
+        "is_staff": False,
         "is_superuser": False,
-    }
+    },
 )
-seller_profile, _ = SellerProfile.objects.get_or_create(user=seller_user)
-print(f"   ✅ Seller profile ready (ID: {seller_profile.id})")
+seller_user.role = "seller"
+seller_user.is_active = False
+seller_user.is_staff = False
+seller_user.is_superuser = False
+seller_user.set_unusable_password()
+seller_user.save(update_fields=["role", "is_active", "is_staff", "is_superuser", "password"])
+print(f"   Catalog owner ready (ID: {seller_user.id}; inactive; no usable password)")
 
 # === 3. Product Data (30 products) ===
 print("\n[3/5] Creating 30 Products...")
@@ -110,6 +127,16 @@ image_files = [
     "wireless-headphones.jpg",
 ]
 
+missing_images = [
+    filename for filename in image_files
+    if not (Path(settings.MEDIA_ROOT) / "products" / filename).is_file()
+]
+if missing_images:
+    raise FileNotFoundError(
+        "Missing bundled product images in MEDIA_ROOT/products: "
+        + ", ".join(missing_images)
+    )
+
 with transaction.atomic():
     for i, p in enumerate(products_payload):
         cat = categories[p["category_idx"]]
@@ -118,7 +145,7 @@ with transaction.atomic():
         image_alt = f"Product image for {p['name']}"
         
         # Create product
-        product, created = Product.objects.get_or_create(
+        product, created = Product.objects.update_or_create(
             sku=f"NV-{i+1:03d}",
             defaults={
                 "name": p["name"],
@@ -126,28 +153,26 @@ with transaction.atomic():
                 "price": Decimal(p["price"]),
                 "stock_quantity": p["stock"],
                 "category": cat,
-                "seller": seller_profile,
+                "seller": seller_user,
                 "is_active": True,
-                "approval_status": "APPROVED",
-                "slug": f"{p['name'].lower().replace(' ', '-').replace('&', '').replace("'", '')}",
+                "is_deleted": False,
+                "approval_status": "approved",
+                "slug": slugify(p["name"]),
             }
         )
         
         # Attach image if product has no primary image
         if not product.images.filter(is_primary=True).exists():
-            try:
-                product.images.create(
-                    image=f"products/{image_name}",
-                    is_primary=True,
-                    alt_text=image_alt
-                )
-            except Exception as e:
-                print(f"   ⚠️ Image error for {product.name}: {e}")
+            product.images.create(
+                image=f"products/{image_name}",
+                is_primary=True,
+                alt_text=image_alt
+            )
         
         status = "✅ Created" if created else "⚠️ Exists"
-        print(f"   {status}: {product.name:20s} - {cat.name:12s} - {product.price:8s} - Image: {image_name}")
+        print(f"   {status}: {product.name:20s} - {cat.name:12s} - {str(product.price):>8s} - Image: {image_name}")
     
-    created_count = Product.objects.filter(is_deleted=False).count()
+    created_count = Product.objects.filter(sku__startswith="NV-", is_deleted=False).count()
 
 print(f"\n   ✅ Finished: {created_count} products in database")
 
@@ -155,8 +180,8 @@ print(f"\n   ✅ Finished: {created_count} products in database")
 print("\n[5/5] SEEDING SUMMARY")
 print("=" * 60)
 print(f"Categories active: {Category.objects.filter(is_active=True).count()}")
-print(f"Products (active): {Product.objects.filter(is_active=True, is_deleted=False).count()}")
-print(f"Products total: {Product.objects.count()}")
+print(f"Seed products (active): {Product.objects.filter(sku__startswith="NV-", is_active=True, is_deleted=False).count()}")
+print(f"Seed products total: {Product.objects.filter(sku__startswith="NV-").count()}")
 print(f"Seller user: {seller_user.email}")
 print("=" * 60)
 print("SEEDING COMPLETE SUCCESSFULLY!")

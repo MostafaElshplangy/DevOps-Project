@@ -192,11 +192,11 @@ docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.y
 - Plain HTTP is the default for the current EC2 deployment; the code is ready
   for TLS (certificate + `USE_HTTPS=true`).
 
-## Demo data (optional)
+## Demo data (30 products, 5 categories and bundled images)
 
 ```bash
 docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml \
-  exec -T backend python manage.py shell < ansible/roles/deploy/files/seed_novacart.py
+  exec -T backend python /app/seed_products.py
 ```
 
 The Ansible deploy role does this automatically (`novacart_seed_demo_data=true`).
