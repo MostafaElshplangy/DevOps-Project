@@ -46,5 +46,20 @@ jobs:
             done
             echo "===== FRONTEND NGINX ROUTING ====="
             docker exec novacart_frontend sh -c 'nginx -T 2>/dev/null | grep -E "server_name|listen |proxy_pass|root "' 2>/dev/null || true
+            echo "===== ACTIVE PROJECT LOCATION ====="
+            echo "HOME=$HOME"
+            if [ -d "$HOME/DevOps-Project" ]; then
+              cd "$HOME/DevOps-Project"
+              echo "REPO=$PWD"
+              git remote get-url origin
+              echo "===== CURRENT ENV DOMAIN SETTINGS (NON-SECRET KEYS ONLY) ====="
+              if [ -f infrastructure/.env ]; then
+                grep -E '^(NEXTAUTH_URL|NEXT_PUBLIC_APP_URL|SITE_URL|DOMAIN|ALLOWED_HOSTS|CSRF_TRUSTED_ORIGINS|HTTP_PORT)=' infrastructure/.env || true
+              fi
+              echo "===== CURRENT COMPOSE STATUS ====="
+              docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml ps
+            fi
+            echo "===== ALL HOST LISTENERS ====="
+            sudo ss -lntp || true
             echo "===== CONTAINER NETWORKS ====="
             docker network ls
