@@ -1,0 +1,6 @@
+"use client";
+import Image from "next/image";
+import Link from "next/link";
+import {motion} from "framer-motion";
+export type ProductCardData={id:string;slug:string;name:string;priceCents:number;stock:number;images:{url:string;alt:string}[];brand:{name:string};category:{name:string}};
+export function ProductCard({product}:{product:ProductCardData}){return <motion.article whileHover={{y:-4}} whileTap={{scale:.98}} className="card overflow-hidden"><Link href={`/products/${product.slug}`}><div className="relative aspect-square bg-slate-100 dark:bg-slate-800"><Image src={product.images[0]?.url??"https://placehold.co/600x600?text=NovaCart"} alt={product.images[0]?.alt??product.name} fill sizes="(max-width:640px) 50vw,25vw" className="object-cover"/></div><div className="p-4"><p className="text-xs font-bold uppercase tracking-wider text-blue-600">{product.brand.name}</p><h3 className="mt-1 line-clamp-2 min-h-12 font-semibold">{product.name}</h3><p className="mt-3 text-xl font-black">{(product.priceCents/100).toLocaleString("en-EG",{style:"currency",currency:"EGP",maximumFractionDigits:0})}</p><p className={`mt-1 text-xs ${product.stock>0?"text-emerald-600":"text-rose-600"}`}>{product.stock>0?`In stock · ${product.stock} available`:"Out of stock"}</p></div></Link></motion.article>}

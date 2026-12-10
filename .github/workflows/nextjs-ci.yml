@@ -1,0 +1,55 @@
+name: Next.js Storefront CI
+on:
+  pull_request:
+    paths: ["nextjs-storefront/**", ".github/workflows/nextjs-ci.yml"]
+  push:
+    branches: ["feat/nextjs-grant-store-2026-12-10"]
+    paths: ["nextjs-storefront/**", ".github/workflows/nextjs-ci.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: novacart
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d novacart"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: nextjs-storefront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run prisma:generate:sqlite
+        env:
+          DATABASE_URL: file:./ci.db
+      - name: Validate SQLite migrations
+        run: npx prisma migrate deploy --schema prisma/sqlite/schema.prisma
+        env:
+          DATABASE_URL: file:./ci.db
+      - name: Validate PostgreSQL migrations
+        run: npx prisma migrate deploy --schema prisma/postgresql/schema.prisma
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novacart?schema=public
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+          AUTH_SECRET: ci-only-secret-for-build
+      - name: Build production Docker image
+        run: docker build --tag novacart-nextjs:ci .

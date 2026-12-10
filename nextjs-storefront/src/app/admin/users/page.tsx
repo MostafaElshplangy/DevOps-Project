@@ -1,0 +1,3 @@
+import {prisma} from "@/lib/prisma";import {AdminUsersManager} from "@/components/admin-users-manager";
+export const dynamic="force-dynamic";
+export default async function AdminUsers(){const users=await prisma.user.findMany({select:{id:true,name:true,email:true,role:true,createdAt:true,_count:{select:{orders:true}}},orderBy:{createdAt:"desc"},take:200});return <AdminUsersManager users={users.map(u=>({...u,createdAt:u.createdAt.toISOString()}))}/>}

@@ -1,0 +1,3 @@
+import {NextResponse} from "next/server";import {z} from "zod";import {auth} from "@/auth";import {prisma} from "@/lib/prisma";
+const schema=z.object({status:z.enum(["PENDING","PROCESSING","SHIPPED","DELIVERED","CANCELLED"])});
+export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){const s=await auth();if(s?.user?.role!=="ADMIN")return NextResponse.json({error:"Forbidden"},{status:403});const{id}=await params;const p=schema.safeParse(await req.json().catch(()=>null));if(!p.success)return NextResponse.json({error:"Invalid order status"},{status:400});try{const order=await prisma.order.update({where:{id},data:{status:p.data.status}});return NextResponse.json({order});}catch{return NextResponse.json({error:"Order not found"},{status:404});}}
