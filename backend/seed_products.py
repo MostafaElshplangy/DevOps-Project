@@ -7,6 +7,8 @@ django.setup()
 
 from django.contrib.auth import get_user_model
 from decimal import Decimal
+from pathlib import Path
+from django.conf import settings
 from django.utils.text import slugify
 from apps.products.models import Category, Product, ProductImage
 from django.utils.text import slugify
@@ -125,6 +127,16 @@ image_files = [
     "wireless-headphones.jpg",
 ]
 
+missing_images = [
+    filename for filename in image_files
+    if not (Path(settings.MEDIA_ROOT) / "products" / filename).is_file()
+]
+if missing_images:
+    raise FileNotFoundError(
+        "Missing bundled product images in MEDIA_ROOT/products: "
+        + ", ".join(missing_images)
+    )
+
 with transaction.atomic():
     for i, p in enumerate(products_payload):
         cat = categories[p["category_idx"]]
@@ -143,6 +155,7 @@ with transaction.atomic():
                 "category": cat,
                 "seller": seller_user,
                 "is_active": True,
+                "is_deleted": False,
                 "approval_status": "approved",
                 "slug": slugify(p["name"]),
             }
@@ -150,14 +163,11 @@ with transaction.atomic():
         
         # Attach image if product has no primary image
         if not product.images.filter(is_primary=True).exists():
-            try:
-                product.images.create(
-                    image=f"products/{image_name}",
-                    is_primary=True,
-                    alt_text=image_alt
-                )
-            except Exception as e:
-                print(f"   ⚠️ Image error for {product.name}: {e}")
+            product.images.create(
+                image=f"products/{image_name}",
+                is_primary=True,
+                alt_text=image_alt
+            )
         
         status = "✅ Created" if created else "⚠️ Exists"
         print(f"   {status}: {product.name:20s} - {cat.name:12s} - {str(product.price):>8s} - Image: {image_name}")
