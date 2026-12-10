@@ -73,6 +73,12 @@ jobs:
             ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build|prisma migrate|tsx prisma' | grep -v grep | tail -60 || true
             echo "===== NEXT.JS ENV FILE STATUS ====="
             if [ -f "$HOME/.novacart-nextjs.env" ]; then stat -c '%a %U %G %n' "$HOME/.novacart-nextjs.env"; else echo "NOT CREATED"; fi
+            echo "===== NEXT.JS COMPOSE PROJECTS AND IMAGES ====="
+            docker compose ls -a || true
+            docker image ls --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}' | head -30
+            docker buildx ls || true
+            echo "===== RECENT DOCKER EVENTS ====="
+            timeout 8s docker events --since 5m --until "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --format '{{.Time}} {{.Type}} {{.Action}} {{.Actor.Attributes.name}}' | tail -60 || true
             echo "===== NEXT.JS CONTAINERS ====="
             docker ps -a --filter name=novacart-nextjs --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
             echo "===== NEXT.JS COMPOSE STATUS ====="
