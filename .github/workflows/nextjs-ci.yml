@@ -1,0 +1,31 @@
+name: Next.js Storefront CI
+on:
+  pull_request:
+    paths: ["nextjs-storefront/**"]
+  push:
+    branches: ["feat/nextjs-grant-store-2026-12-10"]
+    paths: ["nextjs-storefront/**"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextjs-storefront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run prisma:generate:sqlite
+        env:
+          DATABASE_URL: file:./ci.db
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+          AUTH_SECRET: ci-only-secret-for-build
