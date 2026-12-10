@@ -24,7 +24,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
     depends_on:
       db: {condition: service_healthy}
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["${APP_BIND_ADDRESS:-127.0.0.1}:${APP_HOST_PORT:-3000}:3000"]
     volumes: [uploads:/app/public/uploads]
 volumes:
   postgres_data:
