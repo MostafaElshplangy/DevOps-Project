@@ -79,6 +79,10 @@ jobs:
             done
             echo "===== ACTIVE DEPLOY PROCESSES ====="
             ps -eo pid,etime,args | grep -E 'docker compose|docker build|git fetch|git reset|drone-ssh|novacart-nextjs' | grep -v grep || true
+            echo "===== DEPLOYED SOURCE DOCKERFILE LINE ====="
+            grep -n 'mkdir -p /app/public/uploads' "$HOME/DevOps-Project/nextjs-storefront/Dockerfile" || true
+            echo "===== FULL PROCESS TREE TAIL ====="
+            ps -ef --forest | tail -60
             echo "===== NEXT.JS BUILD PROCESSES NOW ====="
             ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build|prisma migrate|tsx prisma' | grep -v grep | tail -60 || true
             echo "===== NEXT.JS ENV FILE STATUS ====="
