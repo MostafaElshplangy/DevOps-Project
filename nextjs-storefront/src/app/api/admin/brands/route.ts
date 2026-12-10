@@ -1,0 +1,4 @@
+import {NextResponse} from "next/server";import {z} from "zod";import {auth} from "@/auth";import {prisma} from "@/lib/prisma";
+const schema=z.object({name:z.string().min(2).max(80),slug:z.string().min(2).regex(/^[a-z0-9-]+$/)});
+export async function GET(){const s=await auth();if(s?.user?.role!=="ADMIN")return NextResponse.json({error:"Forbidden"},{status:403});return NextResponse.json({brands:await prisma.brand.findMany({include:{_count:{select:{products:true}}},orderBy:{name:"asc"}})});}
+export async function POST(req:Request){const s=await auth();if(s?.user?.role!=="ADMIN")return NextResponse.json({error:"Forbidden"},{status:403});const p=schema.safeParse(await req.json().catch(()=>null));if(!p.success)return NextResponse.json({error:"Invalid brand"},{status:400});try{return NextResponse.json({brand:await prisma.brand.create({data:p.data})},{status:201});}catch{return NextResponse.json({error:"Brand name or slug already exists."},{status:409});}}
