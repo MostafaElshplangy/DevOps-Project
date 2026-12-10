@@ -1,3 +1,3 @@
-import {prisma} from "@/lib/prisma";
+import {prisma} from "@/lib/prisma";import {AdminTaxonomyManager} from "@/components/admin-taxonomy-manager";
 export const dynamic="force-dynamic";
-export default async function AdminCategories(){const rows=await prisma.category.findMany({include:{_count:{select:{products:true}}},orderBy:{name:"asc"}});return <div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-100 dark:bg-slate-800"><tr><th className="p-4">Category</th><th className="p-4">Slug</th><th className="p-4">Products</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-t dark:border-slate-800"><td className="p-4 font-bold">{x.name}</td><td className="p-4">{x.slug}</td><td className="p-4">{x._count.products}</td></tr>)}</tbody></table></div>}
+export default async function AdminCategories(){const rows=await prisma.category.findMany({include:{_count:{select:{products:true}}},orderBy:{name:"asc"}});return <AdminTaxonomyManager kind="categories" rows={rows}/>}
