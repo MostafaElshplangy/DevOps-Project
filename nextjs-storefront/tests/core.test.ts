@@ -1,0 +1,6 @@
+import {describe,it,expect} from "vitest";
+import {hash,compare} from "bcryptjs";
+import {registerSchema} from "../src/lib/validators";
+import {calculateOrderTotals} from "../src/lib/order-utils";
+describe("credentials",()=>{it("validates registration and rejects weak passwords",()=>{expect(registerSchema.safeParse({name:"Demo User",email:"demo@example.com",password:"StrongPass123"}).success).toBe(true);expect(registerSchema.safeParse({name:"A",email:"bad",password:"123"}).success).toBe(false);});it("stores a password hash that can be verified",async()=>{const digest=await hash("GrantDemo123!",4);expect(digest).not.toBe("GrantDemo123!");expect(await compare("GrantDemo123!",digest)).toBe(true);expect(await compare("wrong",digest)).toBe(false);});});
+describe("demo order totals",()=>{it("adds shipping below the free threshold",()=>{expect(calculateOrderTotals([{priceCents:10000,quantity:2}])).toEqual({subtotalCents:20000,shippingCents:7500,totalCents:27500});});it("waives shipping at the threshold",()=>{expect(calculateOrderTotals([{priceCents:150000,quantity:1}])).toEqual({subtotalCents:150000,shippingCents:0,totalCents:150000});});});
