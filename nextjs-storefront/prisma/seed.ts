@@ -32,10 +32,24 @@ const data=[
 const imageIds=["photo-1511707171634-5f897ff02aa9","photo-1592750475338-74b7b21085ab","photo-1505740420928-5e560c06d30","photo-1527814050087-3793815479db","photo-1609091839311-d5365f9ff1c5","photo-1585515320310-259814833e62","photo-1608043152269-423dbba4e7e1","photo-1496181133206-80ce9b88a853","photo-1517336714731-489689fd1ca8","photo-1544244015-0df4b3ffc6b0","photo-1587829741301-dc798b83add3","photo-1546435770-a3e426bf472b","photo-1575311373937-040b8e1fd5b6","photo-1606904825846-647eb07f5be2","photo-1606144042614-b2417e99c4e3","photo-1578303512597-81e6cc155b3e","photo-1570222094114-d054a817e56b","photo-1558317374-067fb5f30001","photo-1583863788434-e58a36330cf0","photo-1597872200969-2b65d56bd16b","photo-1484704849700-f032a568e944","photo-1587826080692-f439cd0b70da","photo-1507473885765-e6ed057f782c","photo-1611532736597-de2d4265fba3"];
 async function main(){
  const email=(process.env.ADMIN_EMAIL??"admin@demo.com").toLowerCase(),password=process.env.ADMIN_PASSWORD??"Admin123!";
- await prisma.user.upsert({where:{email},update:{role:"ADMIN",passwordHash:await hash(password,12)},create:{name:"NovaCart Demo Admin",email,passwordHash:await hash(password,12),role:"ADMIN"}});
- const cats=new Map<string,string>();for(const name of categories){const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-");const c=await prisma.category.upsert({where:{slug},update:{name},create:{name,slug}});cats.set(name,c.id);}
- const bmap=new Map<string,string>();for(const name of brands){const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-");const b=await prisma.brand.upsert({where:{slug},update:{name},create:{name,slug}});bmap.set(name,b.id);}
- for(let i=0;i<data.length;i++){const[n,slug,description,price,stock,cat,brand,featured,specs]=data[i];const p=await prisma.product.upsert({where:{slug},update:{name:n,description,priceCents:price,compareAtCents:featured?Math.round(price*1.12):null,stock,featured,specsJson:JSON.stringify(specs),variantsJson:JSON.stringify(cat==="Computers"?[{name:"Memory",values:["8 GB","16 GB"]}]:cat==="Electronics"?[{name:"Color",values:["Black","Silver","Blue"]}]:cat==="Accessories"?[{name:"Color",values:["Black","White"]}]:[]),categoryId:cats.get(cat)!,brandId:bmap.get(brand)!},create:{name:n,slug,description,priceCents:price,compareAtCents:featured?Math.round(price*1.12):null,stock,sku:slug.toUpperCase(),featured,specsJson:JSON.stringify(specs),variantsJson:JSON.stringify(cat==="Computers"?[{name:"Memory",values:["8 GB","16 GB"]}]:cat==="Electronics"?[{name:"Color",values:["Black","Silver","Blue"]}]:cat==="Accessories"?[{name:"Color",values:["Black","White"]}]:[]),categoryId:cats.get(cat)!,brandId:bmap.get(brand)!}});await prisma.productImage.deleteMany({where:{productId:p.id}});const url=`https://images.unsplash.com/${imageIds[i]}?auto=format&fit=crop&w=900&q=80`;await prisma.productImage.create({data:{productId:p.id,url,alt:n,sortOrder:0}});}
+ const existingAdmin=await prisma.user.findUnique({where:{email},select:{id:true}});
+ if(!existingAdmin)await prisma.user.create({data:{name:"NovaCart Demo Admin",email,passwordHash:await hash(password,12),role:"ADMIN"}});
+ const cats=new Map<string,string>();for(const name of categories){const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-");const existing=await prisma.category.findFirst({where:{OR:[{slug},{name}]},select:{id:true}});const c=existing??await prisma.category.create({data:{name,slug}});cats.set(name,c.id);}
+ const bmap=new Map<string,string>();for(const name of brands){const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-");const existing=await prisma.brand.findFirst({where:{OR:[{slug},{name}]},select:{id:true}});const b=existing??await prisma.brand.create({data:{name,slug}});bmap.set(name,b.id);}
+ const productCount=await prisma.product.count();
+ if(productCount===0){
+  for(let i=0;i<data.length;i++){
+   const[n,slug,description,price,stock,cat,brand,featured,specs]=data[i];
+   const variants=cat==="Computers"?[{name:"Memory",values:["8 GB","16 GB"]}]:cat==="Electronics"?[{name:"Color",values:["Black","Silver","Blue"]}]:cat==="Accessories"?[{name:"Color",values:["Black","White"]}]:[];
+   const product=await prisma.product.create({data:{
+    name:n,slug,description,priceCents:price,compareAtCents:featured?Math.round(price*1.12):null,
+    stock,sku:slug.toUpperCase(),featured,specsJson:JSON.stringify(specs),variantsJson:JSON.stringify(variants),
+    categoryId:cats.get(cat)!,brandId:bmap.get(brand)!
+   }});
+   const url=`https://images.unsplash.com/${imageIds[i]}?auto=format&fit=crop&w=900&q=80`;
+   await prisma.productImage.create({data:{productId:product.id,url,alt:n,sortOrder:0}});
+  }
+ }
  console.log(`Seeded ${data.length} products. Admin: ${email}`);
 }
 main().finally(()=>prisma.$disconnect());
