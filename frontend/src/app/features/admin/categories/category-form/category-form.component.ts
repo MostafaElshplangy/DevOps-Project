@@ -19,69 +19,59 @@ export class CategoryFormComponent implements OnInit {
   form!: FormGroup;
   loading = false;
   errorMessage = '';
+  imagePreview: string | null = null;
+  selectedImageFile: File | null = null;
 
   constructor(private fb: FormBuilder, private categoriesService: CategoriesService) {}
 
   ngOnInit(): void {
-    this.initializeForm();
-    if (this.mode === 'edit' && this.category) {
-      this.populateForm();
-    }
-  }
-
-  private initializeForm(): void {
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.minLength(2)]],
       description: ['', [Validators.required, Validators.minLength(10)]],
-      slug: ['', [Validators.required, Validators.pattern(/^[a-z0-9-]+$/)]],
     });
-  }
-
-  private populateForm(): void {
-    if (this.category) {
-      this.form.patchValue({
-        name: this.category.name,
-        description: this.category.description,
-        slug: this.category.slug,
-      });
+    if (this.mode === 'edit' && this.category) {
+      this.form.patchValue({ name: this.category.name, description: this.category.description });
+      this.imagePreview = this.category.image || null;
     }
   }
 
-  generateSlug(): void {
-    const name = this.form.get('name')?.value || '';
-    const slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
-    this.form.patchValue({ slug });
-  }
-
-  onNameChange(): void {
-    if (this.mode === 'create') {
-      this.generateSlug();
+  onImageChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.errorMessage = 'Choose a valid image file.';
+      input.value = '';
+      return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      this.errorMessage = 'Image size must be 5 MB or less.';
+      input.value = '';
+      return;
+    }
+    this.errorMessage = '';
+    this.selectedImageFile = file;
+    const reader = new FileReader();
+    reader.onload = (e) => this.imagePreview = e.target?.result as string;
+    reader.readAsDataURL(file);
   }
 
   onSubmit(): void {
     if (this.form.invalid) {
-      Object.keys(this.form.controls).forEach((key) => {
-        const control = this.form.get(key);
-        if (control && control.invalid) {
-          control.markAsTouched();
-        }
-      });
+      Object.keys(this.form.controls).forEach((key) => this.form.get(key)?.markAsTouched());
       return;
     }
 
     this.loading = true;
     this.errorMessage = '';
-    const formData = this.form.value;
+    const payload = new FormData();
+    payload.append('name', this.form.value.name.trim());
+    payload.append('description', this.form.value.description.trim());
+    if (this.selectedImageFile) payload.append('image', this.selectedImageFile);
 
-    const request =
-      this.mode === 'create'
-        ? this.categoriesService.createCategory(formData)
-        : this.categoriesService.updateCategory(this.category!.id, formData);
+    const request = this.mode === 'create'
+      ? this.categoriesService.createCategory(payload)
+      : this.categoriesService.updateCategory(this.category!.id, payload);
 
     request.subscribe({
       next: () => {
@@ -95,38 +85,16 @@ export class CategoryFormComponent implements OnInit {
     });
   }
 
-  onCancel(): void {
-    this.formCancelled.emit();
-  }
+  onCancel(): void { this.formCancelled.emit(); }
 
   getErrorMessage(fieldName: string): string {
     const control = this.form.get(fieldName);
-    if (!control || !control.errors || !control.touched) {
-      return '';
-    }
-
-    if (control.hasError('required')) {
-      return `${this.formatLabel(fieldName)} is required`;
-    }
-    if (control.hasError('minLength')) {
-      const minLength = control.getError('minLength').requiredLength;
-      return `${this.formatLabel(fieldName)} must be at least ${minLength} characters`;
-    }
-    if (control.hasError('pattern')) {
-      return `${this.formatLabel(fieldName)} can only contain lowercase letters, numbers, and hyphens`;
-    }
+    if (!control || !control.errors || !control.touched) return '';
+    if (control.hasError('required')) return `${fieldName} is required`;
+    if (control.hasError('minlength')) return `${fieldName} must be at least ${control.getError('minlength').requiredLength} characters`;
     return '';
   }
 
-  private formatLabel(fieldName: string): string {
-    return fieldName.charAt(0).toUpperCase() + fieldName.slice(1);
-  }
-
-  get formTitle(): string {
-    return this.mode === 'create' ? 'Add New Category' : 'Edit Category';
-  }
-
-  get submitButtonText(): string {
-    return this.mode === 'create' ? 'Create Category' : 'Update Category';
-  }
+  get formTitle(): string { return this.mode === 'create' ? 'Add new category' : 'Edit category'; }
+  get submitButtonText(): string { return this.mode === 'create' ? 'Create category' : 'Save changes'; }
 }

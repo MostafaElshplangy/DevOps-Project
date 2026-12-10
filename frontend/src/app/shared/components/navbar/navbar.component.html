@@ -1,43 +1,36 @@
-<nav class="navbar">
-  <a class="logo" routerLink="/products">
-    <span style="font-size: 1.8rem; line-height: 1;">🛍️</span> NovaCart
+<nav class="navbar" [class.menu-open]="isMenuOpen" aria-label="Main navigation">
+  <a class="logo" routerLink="/products" (click)="closeMenu()">
+    <span class="logo-mark" aria-hidden="true">N</span><span>NovaCart</span>
   </a>
 
-  <div class="links">
-    <a routerLink="/products" routerLinkActive="active">Products</a>
-    <a routerLink="/cart" routerLinkActive="active">Cart</a>
-    
-    <a
-      *ngIf="authService.isLoggedIn() && authService.getRole() === 'admin'"
-      routerLink="/admin"
-      routerLinkActive="active"
-      >Admin</a
-    >
+  <button type="button" class="menu-toggle" (click)="toggleMenu()" [attr.aria-expanded]="isMenuOpen" aria-controls="primary-navigation" aria-label="Toggle navigation">
+    <span></span><span></span><span></span>
+  </button>
+
+  <div class="links" id="primary-navigation">
+    <a routerLink="/products" routerLinkActive="active" (click)="closeMenu()">Products</a>
+    <a routerLink="/cart" routerLinkActive="active" (click)="closeMenu()">Cart</a>
+    <a *ngIf="authService.isLoggedIn() && authService.getRole() === 'admin'" routerLink="/admin" routerLinkActive="active" (click)="closeMenu()">Admin</a>
   </div>
 
   <div class="actions">
-    <!-- Non-logged in users -->
     <ng-container *ngIf="!authService.isLoggedIn()">
-      <a routerLink="/login" routerLinkActive="active">Sign In</a>
-      <a routerLink="/register" routerLinkActive="active" class="register-btn">Create Account</a>
+      <a routerLink="/login" routerLinkActive="active" (click)="closeMenu()">Sign in</a>
+      <a routerLink="/register" routerLinkActive="active" class="register-btn" (click)="closeMenu()">Create account</a>
     </ng-container>
-    
-    <!-- Logged in users -->
     <ng-container *ngIf="authService.isLoggedIn()">
-      <a routerLink="/cart" class="icon-link" title="Cart">🛒</a>
-      
-      <!-- Profile Dropdown -->
+      <a routerLink="/cart" class="icon-link" title="Cart" aria-label="Cart" (click)="closeMenu()">🛒</a>
       <div class="profile-dropdown-container">
-        <button class="profile-trigger">
+        <button type="button" class="profile-trigger" aria-haspopup="true">
           <span class="user-avatar">{{ authService.getRole() === 'admin' ? '👑' : '👤' }}</span>
-          Account <span class="caret">▼</span>
+          Account <span class="caret" aria-hidden="true">▼</span>
         </button>
         <div class="dropdown-menu">
-          <a routerLink="/profile" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">👤 Personal Info</a>
-          <a routerLink="/profile/wishlist" routerLinkActive="active">❤️ Wishlist</a>
-          <a routerLink="/profile/orders" routerLinkActive="active">📦 Order History</a>
+          <a routerLink="/profile" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" (click)="closeMenu()">Personal info</a>
+          <a routerLink="/profile/wishlist" routerLinkActive="active" (click)="closeMenu()">Wishlist</a>
+          <a routerLink="/profile/orders" routerLinkActive="active" (click)="closeMenu()">Order history</a>
           <div class="dropdown-divider"></div>
-          <button class="dropdown-logout" (click)="onLogout()">🚪 Logout</button>
+          <button class="dropdown-logout" (click)="onLogout()">Logout</button>
         </div>
       </div>
     </ng-container>

@@ -124,3 +124,18 @@
     }
   }
 }
+
+.menu-toggle { display:none; width:42px; height:42px; padding:10px; border:1px solid var(--clr-border); border-radius:11px; background:#fff; cursor:pointer; }
+.menu-toggle span { display:block; height:2px; margin:4px 0; border-radius:2px; background:#334155; }
+.profile-dropdown-container:focus-within .dropdown-menu { opacity:1; visibility:visible; transform:translateY(0); }
+@media (max-width:760px) {
+  .navbar { padding:0 1rem; }
+  .navbar .logo { font-size:1.3rem; }
+  .menu-toggle { display:block; order:2; }
+  .navbar .links, .navbar .actions { display:none; position:absolute; left:0; right:0; width:100%; padding:1rem; background:#fff; border-bottom:1px solid #e2e8f0; box-shadow:0 14px 24px rgba(15,23,42,.08); }
+  .navbar .links { top:var(--navbar-h); flex-direction:column; align-items:stretch; gap:.25rem; }
+  .navbar .links a { padding:.75rem .5rem; }
+  .navbar .actions { top:calc(var(--navbar-h) + 148px); justify-content:flex-start; flex-wrap:wrap; }
+  .navbar.menu-open .links, .navbar.menu-open .actions { display:flex; }
+  .navbar .profile-dropdown-container .dropdown-menu { right:auto; left:0; }
+}

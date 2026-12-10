@@ -1,5 +1,5 @@
-.footer {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  text-align: center;
-}
+.footer { padding:1.5rem 1.25rem; border-top:1px solid #e2e8f0; background:#fff; }
+.footer-inner { display:flex; max-width:1280px; margin:0 auto; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.footer-brand { color:#172b4d; font-size:1.1rem; font-weight:850; letter-spacing:-.03em; }
+.footer-inner span, .footer-inner small { color:#64748b; font-size:.82rem; }
+@media(max-width:600px) { .footer-inner { flex-direction:column; text-align:center; gap:.4rem; } }
