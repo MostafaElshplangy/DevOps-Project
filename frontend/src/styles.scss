@@ -734,3 +734,13 @@ table {
   .page { padding: var(--sp-5) var(--sp-4); }
   .content-wrapper, .page-content { padding: var(--sp-5); }
 }
+
+/* Responsive storefront defaults */
+:root {
+  --clr-primary:#2563eb;
+  --clr-primary-dark:#1d4ed8;
+  --clr-primary-light:#eff6ff;
+  --clr-secondary:#06b6d4;
+}
+button, input, select, textarea { font:inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid rgba(37,99,235,.28); outline-offset:2px; }
