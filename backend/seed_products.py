@@ -37,10 +37,14 @@ for i, cat_data in enumerate(categories_data):
             "is_active": True,
         }
     )
+    if not cat.is_active or cat.description != cat_data["description"]:
+        cat.is_active = True
+        cat.description = cat_data["description"]
+        cat.save(update_fields=["is_active", "description", "updated_at"])
     if created:
         print(f"   ✅ Created category: {cat.name}")
     else:
-        print(f"   ⚠️ Category already exists: {cat.name}")
+        print(f"   ⚠️ Reused category: {cat.name}")
     categories.append(cat)
 
 # === 2. Create an inactive catalog owner ===
@@ -154,7 +158,7 @@ with transaction.atomic():
         status = "✅ Created" if created else "⚠️ Exists"
         print(f"   {status}: {product.name:20s} - {cat.name:12s} - {str(product.price):>8s} - Image: {image_name}")
     
-    created_count = Product.objects.filter(is_deleted=False).count()
+    created_count = Product.objects.filter(sku__startswith="NV-", is_deleted=False).count()
 
 print(f"\n   ✅ Finished: {created_count} products in database")
 
@@ -162,8 +166,8 @@ print(f"\n   ✅ Finished: {created_count} products in database")
 print("\n[5/5] SEEDING SUMMARY")
 print("=" * 60)
 print(f"Categories active: {Category.objects.filter(is_active=True).count()}")
-print(f"Products (active): {Product.objects.filter(is_active=True, is_deleted=False).count()}")
-print(f"Products total: {Product.objects.count()}")
+print(f"Seed products (active): {Product.objects.filter(sku__startswith="NV-", is_active=True, is_deleted=False).count()}")
+print(f"Seed products total: {Product.objects.filter(sku__startswith="NV-").count()}")
 print(f"Seller user: {seller_user.email}")
 print("=" * 60)
 print("SEEDING COMPLETE SUCCESSFULLY!")
