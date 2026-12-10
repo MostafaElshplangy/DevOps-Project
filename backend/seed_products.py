@@ -8,7 +8,7 @@ django.setup()
 from django.contrib.auth import get_user_model
 from decimal import Decimal
 from apps.products.models import Category, Product, ProductImage
-from apps.sellers.models import SellerProfile
+from django.utils.text import slugify
 from django.db import transaction
 
 User = get_user_model()
@@ -43,22 +43,29 @@ for i, cat_data in enumerate(categories_data):
         print(f"   ⚠️ Category already exists: {cat.name}")
     categories.append(cat)
 
-# === 2. Create/Seller ===
-print("\n[2/5] Creating Seller...")
-seller_email = "demo-seller@novacart.local"
-seller_user, _ = User.objects.get_or_create(
+# === 2. Create an inactive catalog owner ===
+# Product.seller points directly to User.
+# This account is deliberately unable to log in and has no staff privileges.
+print("\\n[2/5] Preparing catalog owner...")
+seller_email = "catalog-owner@novacart.invalid"
+seller_user, seller_created = User.objects.get_or_create(
     email=seller_email,
     defaults={
-        "password": "demo12345",
         "role": "seller",
-        "first_name": "Demo",
-        "last_name": "Seller",
-        "is_staff": True,
+        "first_name": "Catalog",
+        "last_name": "Owner",
+        "is_active": False,
+        "is_staff": False,
         "is_superuser": False,
-    }
+    },
 )
-seller_profile, _ = SellerProfile.objects.get_or_create(user=seller_user)
-print(f"   ✅ Seller profile ready (ID: {seller_profile.id})")
+seller_user.role = "seller"
+seller_user.is_active = False
+seller_user.is_staff = False
+seller_user.is_superuser = False
+seller_user.set_unusable_password()
+seller_user.save(update_fields=["role", "is_active", "is_staff", "is_superuser", "password"])
+print(f"   Catalog owner ready (ID: {seller_user.id}; inactive; no usable password)")
 
 # === 3. Product Data (30 products) ===
 print("\n[3/5] Creating 30 Products...")
@@ -118,7 +125,7 @@ with transaction.atomic():
         image_alt = f"Product image for {p['name']}"
         
         # Create product
-        product, created = Product.objects.get_or_create(
+        product, created = Product.objects.update_or_create(
             sku=f"NV-{i+1:03d}",
             defaults={
                 "name": p["name"],
@@ -126,10 +133,10 @@ with transaction.atomic():
                 "price": Decimal(p["price"]),
                 "stock_quantity": p["stock"],
                 "category": cat,
-                "seller": seller_profile,
+                "seller": seller_user,
                 "is_active": True,
-                "approval_status": "APPROVED",
-                "slug": f"{p['name'].lower().replace(' ', '-').replace('&', '').replace("'", '')}",
+                "approval_status": "approved",
+                "slug": slugify(p["name"]),
             }
         )
         
@@ -145,7 +152,7 @@ with transaction.atomic():
                 print(f"   ⚠️ Image error for {product.name}: {e}")
         
         status = "✅ Created" if created else "⚠️ Exists"
-        print(f"   {status}: {product.name:20s} - {cat.name:12s} - {product.price:8s} - Image: {image_name}")
+        print(f"   {status}: {product.name:20s} - {cat.name:12s} - {str(product.price):>8s} - Image: {image_name}")
     
     created_count = Product.objects.filter(is_deleted=False).count()
 
