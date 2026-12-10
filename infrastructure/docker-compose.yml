@@ -1,69 +1,102 @@
+# ---------------------------------------------------------------------------
+# NovaCart production stack (single-node Docker Compose, e.g. one AWS EC2 VM)
+#
+#   cp infrastructure/.env.example infrastructure/.env   # then edit secrets
+#   docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml up -d
+#
+# Every value can be overridden from infrastructure/.env.
+# ---------------------------------------------------------------------------
+name: novacart
 
 services:
-  postgres_db:
-    image: postgres:15-alpine
+  db:
+    image: postgres:${POSTGRES_VERSION:-16}-alpine
     container_name: novacart_db
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: novacart
-      POSTGRES_USER: novacart_user
-      POSTGRES_PASSWORD: novacart_password
+      POSTGRES_DB: ${POSTGRES_DB:-novacart}
+      POSTGRES_USER: ${POSTGRES_USER:-novacart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in infrastructure/.env}
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-novacart} -d ${POSTGRES_DB:-novacart}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
-      - novacart_network
+      - novacart
 
   backend:
+    image: ${BACKEND_IMAGE:-mostafaelshplangy/novacart-backend}:${IMAGE_TAG:-latest}
     build:
       context: ../backend
       dockerfile: Dockerfile
     container_name: novacart_backend
-    restart: always
+    restart: unless-stopped
+    env_file:
+      - .env
     environment:
-      - DB_NAME=novacart
-      - DB_USER=novacart_user
-      - DB_PASSWORD=novacart_password
-      - DB_HOST=postgres_db
-      - DB_PORT=5432
-      - DB_ENGINE=django.db.backends.postgresql
+      # Override anything that must point at the compose network.
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: ${POSTGRES_DB:-novacart}
+      DB_USER: ${POSTGRES_USER:-novacart}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in infrastructure/.env}
+      DB_HOST: db
+      DB_PORT: "5432"
+      MEDIA_ROOT: /app/media
+      SERVE_MEDIA: "true"
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      APP_VERSION: ${IMAGE_TAG:-latest}
+    volumes:
+      - novacart_media:/app/media
+    expose:
+      - "8000"
     depends_on:
-      - postgres_db
-    ports:
-      - "8000:8000"
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/health/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     networks:
-      - novacart_network
+      - novacart
 
   frontend:
+    image: ${FRONTEND_IMAGE:-mostafaelshplangy/novacart-frontend}:${IMAGE_TAG:-latest}
     build:
       context: ../frontend
       dockerfile: Dockerfile
     container_name: novacart_frontend
-    restart: always
+    restart: unless-stopped
     ports:
-      - "80:80"
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      # Nginx serves uploaded product images straight from the shared volume.
+      - novacart_media:/usr/share/nginx/media:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
-      - novacart_network
+      - novacart
 
 volumes:
   postgres_data:
+    name: novacart_postgres_data
+  novacart_media:
+    name: novacart_media
 
 networks:
-  novacart_network:
+  novacart:
     driver: bridge
----
-services:
-  postgres_db:
-    image: postgres:15-alpine
-    container_name: novacart_db
-    restart: always
-    environment:
-      POSTGRES_DB: novacart
-      POSTGRES_USER: novacart_user
-      POSTGRES_PASSWORD: novacart_password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - novacart_network
+    name: novacart_network

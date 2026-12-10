@@ -1,246 +1,148 @@
-# NovaCart - Ansible Automation
+# NovaCart — Ansible Automation
 
-## Project Overview
+Ansible installs Docker, renders the production `.env`, deploys the Docker
+Compose stack and verifies both health endpoints. It works against a local VM
+and against a remote **AWS EC2** instance.
 
-This Ansible implementation automates the configuration
-and local deployment of the NovaCart e-commerce platform
-as part of the Digital Egypt Pioneers Initiative (DEPI)
-DevOps graduation project.
+## Structure
 
-## Architecture
-
-Ansible Control Node
-    |
-    |-- Common Role
-    |-- Docker Role
-    |-- Deployment Role
-            |
-            |-- PostgreSQL Database
-            |-- Django Backend
-            |-- Angular Frontend
-            |-- Nginx
-            |-- Persistent Media Storage
-
-## Technologies
-
-- Ansible
-- Ubuntu Linux
-- Docker Engine
-- Docker Compose V2
-- Docker Buildx
-- PostgreSQL
-- Django
-- Angular
-- Nginx
-- Git and GitHub
-
-## Directory Structure
-
-    ansible/
-    |-- ansible.cfg
-    |-- README.md
-    |-- inventories/
-    |   `-- local/
-    |       `-- hosts.ini
-    |-- playbooks/
-    |   `-- site.yml
-    `-- roles/
-        |-- common/
-        |-- docker/
-        `-- deploy/
-            |-- tasks/
-            |-- files/
-                |-- docker-compose.override.yml
-                |-- seed_novacart.py
-                `-- product-images/
+```
+ansible/
+├── ansible.cfg
+├── group_vars/all.yml          # defaults (images, ports, DB, URLs)
+├── templates/env.j2            # renders infrastructure/.env
+├── inventories/
+│   ├── local/hosts.ini
+│   └── aws/hosts.ini.example   # copy to hosts.ini and edit
+├── playbooks/site.yml
+└── roles/
+    ├── common/                 # base packages
+    ├── docker/                 # official Docker CE repo + Engine + Compose + Buildx
+    └── deploy/                 # compose pull/up, health checks, media + demo seed
+```
 
 ## Prerequisites
 
-- Ubuntu with systemd
-- Internet access
-- Git
-- Ansible
-- Sudo privileges
-- Sufficient disk space
-- Available local ports 80 and 8000
+- Ansible 2.14+ on the control machine
+- SSH access (with sudo) to an Ubuntu 22.04/24.04 target
+- The target can reach Docker Hub and GitHub
 
-The Docker role uses Ubuntu APT packages.
-Docker Compose 2.24.4 or later is required.
+```bash
+python3 -m pip install --user ansible
+ansible-galaxy collection install community.docker    # optional, not required
+```
 
-Install the initial requirements:
+## Deploy to AWS EC2
 
-    sudo apt update
-    sudo apt install -y git ansible
+1. Launch an Ubuntu 24.04 instance, open ports 22/80 in its security group, and
+   download the key pair.
+2. Create an inventory:
 
-## Clone the Repository
+   ```bash
+   cd ansible
+   cp inventories/aws/hosts.ini.example inventories/aws/hosts.ini
+   ```
 
-    git clone https://github.com/MostafaElshplangy/DevOps-Project.git
-    cd DevOps-Project
-    git checkout feature/ansible
-    cd ansible
+   ```ini
+   [novacart]
+   ec2-instance ansible_host=203.0.113.10 ansible_user=ubuntu
 
-## Validate the Playbook
+   [novacart:vars]
+   ansible_ssh_private_key_file=~/.ssh/novacart-ec2.pem
+   ansible_python_interpreter=/usr/bin/python3
+   novacart_project_dir=/opt/novacart
+   ```
 
-    ansible-playbook playbooks/site.yml --syntax-check
+3. Run the playbook. Pass the public IP so `ALLOWED_HOSTS`, CORS and CSRF are
+   configured correctly, and pass secrets (or put them in
+   `group_vars/all/vault.yml` with `ansible-vault`):
 
-## Deploy NovaCart
+   ```bash
+   ansible-playbook playbooks/site.yml -i inventories/aws/hosts.ini \
+     -e novacart_secret_key="$(python3 -c 'import secrets;print(secrets.token_urlsafe(50))')" \
+     -e novacart_postgres_password='strong-password' \
+     -e novacart_allowed_hosts='203.0.113.10' \
+     -e novacart_public_url='http://203.0.113.10'
+   ```
 
-    ansible-playbook playbooks/site.yml --ask-become-pass
+   Result: `http://203.0.113.10/` serves the app; `http://203.0.113.10/api/health/`
+   returns `{"status": "ok", ...}`.
 
-For environments with existing noninteractive sudo access:
+### Recommended: vault for secrets
 
-    ansible-playbook playbooks/site.yml
+```bash
+ansible-vault create group_vars/all/vault.yml
+# vault.yml:
+#   vault_novacart_secret_key: "..."
+#   vault_novacart_db_password: "..."
+ansible-playbook playbooks/site.yml -i inventories/aws/hosts.ini --ask-vault-pass
+```
 
-## Ansible Roles
+`group_vars/all.yml` already reads `vault_novacart_secret_key` and
+`vault_novacart_db_password` when present.
 
-### Common Role
+## Deploy locally (VM / WSL)
 
-- Updates the APT package cache.
-- Installs essential system packages.
+```bash
+cd ansible
+ansible-playbook playbooks/site.yml \
+  -e novacart_project_dir="$(cd .. && pwd)" \
+  -e novacart_debug=false
+```
 
-### Docker Role
+Local installation uses the official Docker repository and requires sudo
+(`become: true` on the play).
 
-- Installs Docker Engine.
-- Installs Docker Compose V2.
-- Installs Docker Buildx.
-- Enables and starts the Docker service.
-- Verifies installed versions.
+## Common options
 
-### Deployment Role
+| Variable | Default | Description |
+| --- | --- | --- |
+| `novacart_project_dir` | `/opt/novacart` | Repo checkout on the target |
+| `novacart_repo_version` | `main` | Git ref to deploy |
+| `novacart_http_port` | `80` | Public HTTP port |
+| `novacart_rebuild` | `false` | Build images locally instead of pulling |
+| `novacart_seed_demo_data` | `true` | Seed demo seller/categories/products |
+| `novacart_allowed_hosts` | host IP + localhost | Django `ALLOWED_HOSTS` |
+| `novacart_public_url` | `http://<host>` | CORS/CSRF/frontend URL |
+| `novacart_use_https` | `false` | Enable secure cookies/HSTS later |
+| `novacart_image_tag` | `latest` | Docker image tag to deploy |
 
-- Validates Docker Compose configuration.
-- Starts PostgreSQL.
-- Waits for database readiness.
-- Deploys the Django backend.
-- Applies database migrations.
-- Configures persistent media storage.
-- Creates missing demo data.
-- Deploys the Angular frontend.
-- Performs HTTP health checks.
-- Displays container status.
+Example — rebuild from source after changing code:
 
-## Demo Data
+```bash
+ansible-playbook playbooks/site.yml -i inventories/aws/hosts.ini \
+  -e novacart_rebuild=true
+```
 
-The seed script creates:
+## What the deploy role does
 
-- One demo seller.
-- Two product categories.
-- Five demonstration products.
-- Five bundled product images.
-
-Existing products, prices, stock quantities and
-custom images are preserved on repeated deployments.
-
-No real administrator or customer credentials
-are included in the Ansible seed script.
-
-## Persistent Storage
-
-Docker named volumes preserve PostgreSQL data
-and uploaded media across container recreation.
-
-Do not remove volumes unless data deletion
-is explicitly intended.
-
-## Application Access
-
-Frontend:
-
-    http://localhost/
-
-Products:
-
-    http://localhost/products
-
-Backend API:
-
-    http://localhost:8000/api/products/
-
-Django Admin:
-
-    http://localhost:8000/admin/
-
-The application is accessible inside the local
-Ubuntu environment through the loopback interface.
-
-## Rebuild Application Images
-
-After updating backend or frontend source code:
-
-    ansible-playbook playbooks/site.yml \
-      --ask-become-pass \
-      -e novacart_rebuild=true
-
-## Verify Deployment
-
-From the repository root:
-
-    sudo docker compose \
-      -f infrastructure/docker-compose.yml \
-      -f ansible/roles/deploy/files/docker-compose.override.yml \
-      ps
-
-## Health Checks
-
-The playbook verifies:
-
-- PostgreSQL readiness.
-- Backend API response.
-- Frontend HTTP response.
-- Products API through Nginx.
-- Availability of all five bundled product images.
-- Demo product and image records.
+1. Validates `docker compose config`.
+2. `docker compose pull` (or `build` when `novacart_rebuild=true`).
+3. `docker compose up -d --remove-orphans`.
+4. Waits for PostgreSQL (`pg_isready`).
+5. Waits for the backend `/api/health/`.
+6. Copies bundled product images into the media volume and seeds demo data.
+7. Waits for the frontend `/healthz`.
+8. Prints `docker compose ps`.
 
 ## Idempotency
 
-Repeated execution avoids unnecessary container
-recreation and duplicate demo data.
+Repeated runs do not recreate containers unless their configuration or image
+changed, and the seed script preserves existing rows. Package cache updates and
+`docker pull` may legitimately report changes.
 
-Existing catalog information is preserved.
+## Stop / inspect
 
-Actual infrastructure changes and package cache
-updates may legitimately report changed tasks.
+```bash
+ansible -i inventories/aws/hosts.ini novacart -m command \
+  -a "docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml down" \
+  -b --chdir /opt/novacart
+```
 
-## Stop the Application
+## Notes
 
-From the repository root:
-
-    sudo docker compose \
-      -f infrastructure/docker-compose.yml \
-      -f ansible/roles/deploy/files/docker-compose.override.yml \
-      down
-
-This stops the application without intentionally
-deleting its persistent volumes.
-
-## Security Considerations
-
-- Application ports are bound to 127.0.0.1.
-- Privilege escalation is limited to tasks and
-  roles that require elevated access.
-- The demo seller has an unusable password.
-- Real account credentials are not seeded.
-
-This configuration is intended for local development
-and demonstration only.
-
-DEBUG=True and the existing development database
-credentials must not be used in production.
-
-Production deployments require secret management,
-HTTPS, appropriate host settings and secure media serving.
-
-## Testing Status
-
-Local deployment has been tested on Ubuntu 26.04
-with Ansible, Docker Engine and Docker Compose.
-
-A separate clean-machine deployment test is required
-to confirm fresh-environment compatibility.
-
-AWS deployment is outside the scope of this
-local Ansible implementation.
-
-## Project
-
-NovaCart - DEPI DevOps Graduation Project
+- `DEBUG=false` is rendered by default; credentials belong in `.env` (managed by
+  the playbook) and never in git.
+- The stack is exposed on HTTP; see `docs/AWS_DEPLOYMENT.md` §9 to add TLS.
+- The legacy `docker-compose.override.yml` and local `127.0.0.1` bindings were
+  removed; the playbook now targets the production compose file directly.

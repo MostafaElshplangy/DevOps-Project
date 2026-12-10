@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Product } from '../products.service';
+import { Product, AdminProductsService } from '../products.service';
 
 @Component({
   selector: 'app-product-form',
@@ -19,6 +19,7 @@ export class ProductFormComponent implements OnInit {
   form!: FormGroup;
   loading = false;
   imagePreview: string | null = null;
+  errorMessage = '';
   categories = [
     'Electronics',
     'Clothing',
@@ -31,7 +32,7 @@ export class ProductFormComponent implements OnInit {
     'Other',
   ];
 
-  constructor(private fb: FormBuilder) {}
+  constructor(private fb: FormBuilder, private productsService: AdminProductsService) {}
 
   ngOnInit(): void {
     this.initializeForm();
@@ -91,12 +92,34 @@ export class ProductFormComponent implements OnInit {
     }
 
     this.loading = true;
-    // In a real app, you would submit the form data here
-    // For now, we'll just emit the event after a short delay to simulate submission
-    setTimeout(() => {
-      this.loading = false;
-      this.formSubmitted.emit();
-    }, 500);
+    this.errorMessage = '';
+
+    const payload = {
+      name: this.form.value.name,
+      description: this.form.value.description,
+      category: this.form.value.category,
+      price: Number(this.form.value.price),
+      stock: Number(this.form.value.stock),
+    };
+
+    const request =
+      this.mode === 'edit' && this.product
+        ? this.productsService.updateProduct(this.product.id, payload)
+        : this.productsService.createProduct(payload);
+
+    request.subscribe({
+      next: () => {
+        this.loading = false;
+        this.formSubmitted.emit();
+      },
+      error: (error) => {
+        this.loading = false;
+        this.errorMessage =
+          error.error?.detail ||
+          error.error?.message ||
+          'Failed to save product. Please try again.';
+      },
+    });
   }
 
   onCancel(): void {

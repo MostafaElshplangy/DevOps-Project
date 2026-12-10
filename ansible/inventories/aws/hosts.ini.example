@@ -1,0 +1,19 @@
+# Example inventory for a single AWS EC2 instance (Ubuntu 22.04/24.04).
+#
+#   cp inventories/aws/hosts.ini.example inventories/aws/hosts.ini
+#   # edit EC2 public IP and key path
+#   ansible-playbook playbooks/site.yml -i inventories/aws/hosts.ini
+#
+# Use an SSH key with sudo access for the ubuntu user (default EC2 AMI user).
+
+[novacart]
+ec2-instance ansible_host=203.0.113.10 ansible_user=ubuntu
+
+[novacart:vars]
+ansible_ssh_private_key_file=~/.ssh/novacart-ec2.pem
+ansible_python_interpreter=/usr/bin/python3
+novacart_project_dir=/opt/novacart
+novacart_repo_version=main
+
+[all:vars]
+ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new'

@@ -4,10 +4,27 @@ Service layer for Product and Category business logic.
 This module contains all business logic operations related to products and categories.
 Views should delegate to these services instead of implementing logic directly.
 """
+from decimal import Decimal, InvalidOperation
+
 from django.utils.text import slugify
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from .models import Product, Category, ProductImage
+
+
+def _as_decimal(value):
+    """Normalise numeric input to a 2-decimal ``Decimal``.
+
+    Accepts ``Decimal``, ``int``, ``float`` and numeric strings so callers can
+    pass values coming from JSON payloads without tripping DecimalField
+    validation on float rounding artefacts (e.g. ``999.99``).
+    """
+    if isinstance(value, Decimal):
+        return value.quantize(Decimal("0.01"))
+    try:
+        return Decimal(str(value)).quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationError({"price": "Enter a valid price."})
 
 
 class CategoryService:
@@ -141,7 +158,7 @@ class ProductService:
             seller=seller,
             name=name,
             sku=sku,
-            price=price,
+            price=_as_decimal(price),
             stock_quantity=stock_quantity,
             description=description,
             is_active=is_active,
@@ -164,6 +181,8 @@ class ProductService:
         """
         # Don't allow updating seller
         kwargs.pop("seller", None)
+        if "price" in kwargs:
+            kwargs["price"] = _as_decimal(kwargs["price"])
 
         for field, value in kwargs.items():
             if hasattr(product, field) and field != "seller":

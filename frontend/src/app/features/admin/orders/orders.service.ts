@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 export interface OrderItem {
   id: number;
@@ -36,7 +36,7 @@ export interface OrderListResponse {
   providedIn: 'root',
 })
 export class OrdersService {
-  private apiUrl = '/api/admin/orders';
+  private apiUrl = '/api/admin/orders/';
 
   constructor(private http: HttpClient) {}
 
@@ -57,27 +57,29 @@ export class OrdersService {
       params = params.set('search', searchTerm.trim());
     }
 
-    return this.http.get<OrderListResponse>(this.apiUrl, { params });
+    return this.http
+      .get<any>(this.apiUrl, { params })
+      .pipe(map((response) => response?.data ?? response));
   }
 
   getOrder(orderId: number): Observable<Order> {
-    return this.http.get<Order>(`${this.apiUrl}/${orderId}`);
+    return this.http
+      .get<any>(`${this.apiUrl}${orderId}/`)
+      .pipe(map((response) => response?.data ?? response));
   }
 
   updateOrderStatus(
     orderId: number,
     status: string
   ): Observable<{ message: string; order: Order }> {
-    return this.http.patch<{ message: string; order: Order }>(
-      `${this.apiUrl}/${orderId}/status/`,
-      { status }
-    );
+    return this.http
+      .patch<any>(`${this.apiUrl}${orderId}/status/`, { status })
+      .pipe(map((response) => response?.data ?? response));
   }
 
   cancelOrder(orderId: number): Observable<{ message: string }> {
-    return this.http.patch<{ message: string }>(
-      `${this.apiUrl}/${orderId}/cancel/`,
-      {}
-    );
+    return this.http
+      .patch<any>(`${this.apiUrl}${orderId}/cancel/`, {})
+      .pipe(map((response) => response?.data ?? response));
   }
 }

@@ -1,21 +1,41 @@
 ---
-- name: Configure and Deploy NovaCart Environment
-  hosts: local
-  become: false
+- name: Configure NovaCart server and deploy the stack
+  hosts: all
+  become: true
   gather_facts: true
 
   roles:
     - common
     - docker
-    - role: deploy
-      become: true
 
   tasks:
-    - name: Display system information
-      ansible.builtin.debug:
-        msg:
-          - "Hostname: {{ ansible_facts['hostname'] }}"
-          - "Operating System: {{ ansible_facts['distribution'] }}"
-          - "OS Version: {{ ansible_facts['distribution_version'] }}"
-          - "Architecture: {{ ansible_facts['architecture'] }}"
-          - "Python Version: {{ ansible_facts['python_version'] }}"
+    - name: Ensure the project parent directory exists
+      ansible.builtin.file:
+        path: "{{ novacart_project_dir | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check whether the repository is already cloned
+      ansible.builtin.stat:
+        path: "{{ novacart_project_dir }}/.git"
+      register: novacart_git_dir
+
+    - name: Clone the NovaCart repository
+      ansible.builtin.git:
+        repo: "{{ novacart_repo_url }}"
+        dest: "{{ novacart_project_dir }}"
+        version: "{{ novacart_repo_version }}"
+        update: "{{ novacart_git_dir.stat.exists }}"
+        force: true
+
+    - name: Render the production environment file
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/env.j2"
+        dest: "{{ novacart_project_dir }}/{{ novacart_env_file }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Deploy NovaCart with Docker Compose
+      ansible.builtin.import_role:
+        name: deploy

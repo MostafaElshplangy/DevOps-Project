@@ -1,19 +1,54 @@
 ---
-- name: Install Docker Engine and required plugins
+- name: Install prerequisites for the Docker CE repository
   ansible.builtin.apt:
     name:
-      - docker.io
-      - docker-compose-v2
-      - docker-buildx
+      - ca-certificates
+      - curl
+      - gnupg
     state: present
-  become: true
+    update_cache: true
 
-- name: Ensure Docker service is running
+- name: Create the apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download the Docker GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+    force: false
+
+- name: Read the host architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: docker_arch
+  changed_when: false
+
+- name: Add the Docker CE apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    mode: "0644"
+    content: |
+      deb [arch={{ docker_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_facts['distribution_release'] }} stable
+
+- name: Install Docker Engine, Compose plugin and Buildx
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Ensure the Docker service is running and enabled
   ansible.builtin.service:
     name: docker
     state: started
     enabled: true
-  become: true
 
 - name: Verify Docker Engine installation
   ansible.builtin.command: docker --version

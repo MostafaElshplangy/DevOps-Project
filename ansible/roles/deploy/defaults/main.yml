@@ -1,0 +1,8 @@
+---
+novacart_compose_cmd:
+  - docker
+  - compose
+  - --env-file
+  - "{{ novacart_env_file }}"
+  - -f
+  - "{{ novacart_compose_file }}"

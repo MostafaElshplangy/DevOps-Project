@@ -64,10 +64,8 @@ const routes: Routes = [
   },
   {
     path: "auth",
-    loadChildren: () =>
-      import("./features/auth/auth-routing.module").then(
-        (m) => m.AuthRoutingModule
-      ),
+    redirectTo: "login",
+    pathMatch: "full",
   },
   { path: "**", redirectTo: "products" },
 ];

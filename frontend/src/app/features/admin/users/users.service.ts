@@ -1,6 +1,6 @@
 import { Injectable } from "@angular/core";
 import { HttpClient, HttpParams } from "@angular/common/http";
-import { Observable } from "rxjs";
+import { Observable, map } from "rxjs";
 import { environment } from "../../../../environments/environment";
 
 export interface User {
@@ -49,9 +49,9 @@ export class AdminUsersService {
       params = params.set("is_active", status === "active" ? "true" : "false");
     }
 
-    return this.http.get<UserListResponse>(`${this.apiUrl}/admin/users/`, {
-      params,
-    });
+    return this.http
+      .get<any>(`${this.apiUrl}/admin/users/`, { params })
+      .pipe(map((response) => response?.data ?? response));
   }
 
   // Update user status or role

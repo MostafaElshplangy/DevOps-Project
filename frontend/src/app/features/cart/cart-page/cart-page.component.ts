@@ -29,8 +29,8 @@ export class CartPageComponent implements OnInit {
     this.loading = true;
     this.error = null;
     this.http.get<any>(`${this.apiUrl}/cart/`).subscribe({
-      next: (data) => {
-        this.cart = data;
+      next: (res) => {
+        this.cart = res?.data ?? res;
         this.loading = false;
       },
       error: (err) => {
@@ -44,9 +44,9 @@ export class CartPageComponent implements OnInit {
   updateQuantity(itemId: number, newQty: number): void {
     if (newQty < 1) return;
     this.updating = true;
-    this.http.patch<any>(`${this.apiUrl}/cart/${itemId}/`, { quantity: newQty }).subscribe({
-      next: (data) => {
-        this.cart = data;
+    this.http.patch<any>(`${this.apiUrl}/cart/items/${itemId}/`, { quantity: newQty }).subscribe({
+      next: (res) => {
+        this.cart = res?.data ?? res;
         this.updating = false;
       },
       error: (err) => {
@@ -58,7 +58,7 @@ export class CartPageComponent implements OnInit {
 
   removeItem(itemId: number): void {
     this.updating = true;
-    this.http.delete<any>(`${this.apiUrl}/cart/${itemId}/`).subscribe({
+    this.http.delete<any>(`${this.apiUrl}/cart/items/${itemId}/`).subscribe({
       next: () => {
         this.loadCart();
         this.updating = false;

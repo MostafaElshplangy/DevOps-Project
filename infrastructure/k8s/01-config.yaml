@@ -1,0 +1,25 @@
+---
+# Non-secret Django/Postgres configuration.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novacart-config
+  namespace: novacart
+data:
+  DEBUG: "False"
+  DJANGO_LOG_LEVEL: "INFO"
+  ALLOWED_HOSTS: "*"
+  APP_VERSION: "1.0.0"
+  DB_ENGINE: "django.db.backends.postgresql"
+  DB_NAME: "novacart"
+  DB_USER: "novacart"
+  DB_HOST: "novacart-db"
+  DB_PORT: "5432"
+  POSTGRES_DB: "novacart"
+  POSTGRES_USER: "novacart"
+  SERVE_MEDIA: "true"
+  RUN_MIGRATIONS: "true"
+  USE_HTTPS: "false"
+  CORS_ALLOWED_ORIGINS: "http://localhost"
+  CSRF_TRUSTED_ORIGINS: "http://localhost"
+  FRONTEND_URL: "http://localhost"

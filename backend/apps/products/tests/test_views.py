@@ -21,13 +21,13 @@ class TestCategoryAPI:
         self.client = APIClient()
         self.admin_user = User.objects.create_user(
             email="admin@test.com",
-            username="admin",
+
             password="test123",
             role="admin"
         )
         self.customer_user = User.objects.create_user(
             email="customer@test.com",
-            username="customer",
+
             password="test123",
             role="customer"
         )
@@ -65,7 +65,7 @@ class TestCategoryAPI:
         """Test retrieving a single category."""
         response = self.client.get(f"/api/categories/{self.category.id}/")
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["data"]["name"] == "Electronics"
+        assert response.data["name"] == "Electronics"
 
     def test_update_category_admin_only(self, setup_data):
         """Test that only admins can update categories."""
@@ -100,19 +100,19 @@ class TestProductAPI:
         self.client = APIClient()
         self.admin_user = User.objects.create_user(
             email="admin@test.com",
-            username="admin",
+
             password="test123",
             role="admin"
         )
         self.seller_user = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )
         self.customer_user = User.objects.create_user(
             email="customer@test.com",
-            username="customer",
+
             password="test123",
             role="customer"
         )
@@ -169,7 +169,7 @@ class TestProductAPI:
         """Test retrieving a single product."""
         response = self.client.get(f"/api/products/{self.product.id}/")
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["data"]["name"] == "Test Product"
+        assert response.data["name"] == "Test Product"
 
     def test_update_own_product_seller(self, setup_data):
         """Test that sellers can update their own products."""
@@ -185,7 +185,7 @@ class TestProductAPI:
         """Test that sellers cannot update other sellers' products."""
         other_seller = User.objects.create_user(
             email="otherseller@test.com",
-            username="otherseller",
+
             password="test123",
             role="seller"
         )
@@ -236,7 +236,7 @@ class TestProductImageAPI:
         self.client = APIClient()
         self.seller_user = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )
@@ -282,19 +282,19 @@ class TestProductPermissions:
         self.client = APIClient()
         self.admin = User.objects.create_user(
             email="admin@test.com",
-            username="admin",
+
             password="test123",
             role="admin"
         )
         self.seller = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )
         self.customer = User.objects.create_user(
             email="customer@test.com",
-            username="customer",
+
             password="test123",
             role="customer"
         )

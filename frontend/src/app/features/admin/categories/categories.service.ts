@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 export interface Category {
   id: number;
@@ -23,7 +23,7 @@ export interface CategoryListResponse {
   providedIn: 'root',
 })
 export class CategoriesService {
-  private apiUrl = '/api/admin/categories';
+  private apiUrl = '/api/admin/categories/';
 
   constructor(private http: HttpClient) {}
 
@@ -36,11 +36,15 @@ export class CategoriesService {
       params = params.set('search', searchTerm.trim());
     }
 
-    return this.http.get<CategoryListResponse>(this.apiUrl, { params });
+    return this.http
+      .get<any>(this.apiUrl, { params })
+      .pipe(map((response) => response?.data ?? response));
   }
 
   getCategory(categoryId: number): Observable<Category> {
-    return this.http.get<Category>(`${this.apiUrl}/${categoryId}`);
+    return this.http
+      .get<any>(`${this.apiUrl}${categoryId}/`)
+      .pipe(map((response) => response?.data ?? response));
   }
 
   createCategory(data: {
@@ -48,20 +52,17 @@ export class CategoriesService {
     description: string;
     slug: string;
   }): Observable<{ message: string; category: Category }> {
-    return this.http.post<{ message: string; category: Category }>(this.apiUrl, data);
+    return this.http.post<any>(`${this.apiUrl}create/`, data);
   }
 
   updateCategory(
     categoryId: number,
     data: { name: string; description: string; slug: string }
   ): Observable<{ message: string; category: Category }> {
-    return this.http.put<{ message: string; category: Category }>(
-      `${this.apiUrl}/${categoryId}/`,
-      data
-    );
+    return this.http.patch<any>(`${this.apiUrl}${categoryId}/`, data);
   }
 
   deleteCategory(categoryId: number): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(`${this.apiUrl}/${categoryId}/`);
+    return this.http.delete<any>(`${this.apiUrl}${categoryId}/`);
   }
 }

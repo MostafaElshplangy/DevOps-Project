@@ -13,13 +13,13 @@ from core.exceptions import OutOfStockException, ProductInactiveException
 class TestCartMergeService:
     def setup_method(self):
         self.customer = User.objects.create_user(
-            username="cust",
+
             email="cust@example.com",
             password="password123",
             role="customer",
         )
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",

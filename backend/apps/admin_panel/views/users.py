@@ -36,6 +36,24 @@ class AdminUserListView(generics.ListAPIView):
         if status:
             queryset = queryset.filter(status=status)
 
+        is_active = self.request.query_params.get("is_active")
+
+        if is_active is not None and is_active != "":
+            queryset = queryset.filter(
+                is_active=is_active.lower() in {"1", "true", "yes"}
+            )
+
+        search = self.request.query_params.get("search")
+
+        if search:
+            from django.db.models import Q
+
+            queryset = queryset.filter(
+                Q(email__icontains=search)
+                | Q(first_name__icontains=search)
+                | Q(last_name__icontains=search)
+            )
+
         return queryset
 
 

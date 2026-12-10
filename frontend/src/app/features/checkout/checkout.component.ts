@@ -32,10 +32,10 @@ export class CheckoutComponent implements OnInit {
   loadCart(): void {
     this.loading = true;
     this.http.get<any>(`${this.apiUrl}/cart/`).subscribe({
-      next: (data) => {
-        this.cart = data;
+      next: (res) => {
+        this.cart = res?.data ?? res;
         this.loading = false;
-        if (!data.items || data.items.length === 0) {
+        if (!this.cart.items || this.cart.items.length === 0) {
           this.error = 'Your cart is empty. Add some products first.';
         }
       },

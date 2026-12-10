@@ -68,7 +68,7 @@ class TestProductModel:
         self.category = Category.objects.create(name="Electronics")
         self.seller = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )
@@ -209,7 +209,7 @@ class TestProductImageModel:
         self.category = Category.objects.create(name="Electronics")
         self.seller = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )

@@ -333,17 +333,8 @@ class ProductImage(models.Model):
         return f"Image for {self.product.name}"
 
     def clean(self):
-        """Validate image data."""
-        if self.is_primary:
-            # Check if another primary image exists for this product
-            if ProductImage.objects.filter(
-                product=self.product,
-                is_primary=True
-            ).exclude(pk=self.pk).exists():
-                raise ValidationError(
-                    "This product already has a primary image. "
-                    "Please unset the other primary image first."
-                )
+        """Validate image data (size limits are enforced at upload time)."""
+        return
 
     def save(self, *args, **kwargs):
         """Save image and ensure only one primary image per product."""

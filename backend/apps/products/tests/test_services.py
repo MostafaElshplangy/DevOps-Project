@@ -2,6 +2,7 @@
 Tests for service layer.
 """
 import pytest
+from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
@@ -67,7 +68,7 @@ class TestProductService:
         self.category = Category.objects.create(name="Electronics")
         self.seller = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )
@@ -75,9 +76,19 @@ class TestProductService:
     def test_generate_slug_unique(self, setup_data):
         """Test slug generation with uniqueness."""
         slug1 = ProductService.generate_slug("iPhone 13")
-        slug2 = ProductService.generate_slug("iPhone 13")
-        assert slug1 != slug2
         assert slug1 == "iphone-13"
+
+        Product.objects.create(
+            category=self.category,
+            seller=self.seller,
+            name="iPhone 13",
+            sku="IPHONE13-EXISTING",
+            price=Decimal("999.99"),
+            stock_quantity=10,
+            slug=slug1,
+        )
+
+        slug2 = ProductService.generate_slug("iPhone 13")
         assert slug2 == "iphone-13-1"
 
     def test_create_product(self, setup_data):
@@ -91,7 +102,7 @@ class TestProductService:
             stock_quantity=10
         )
         assert product.name == "iPhone 13"
-        assert product.price == 999.99
+        assert product.price == Decimal("999.99")
         assert product.stock_quantity == 10
 
     def test_create_product_invalid_price(self, setup_data):
@@ -242,7 +253,7 @@ class TestProductImageService:
         self.category = Category.objects.create(name="Electronics")
         self.seller = User.objects.create_user(
             email="seller@test.com",
-            username="seller",
+
             password="test123",
             role="seller"
         )

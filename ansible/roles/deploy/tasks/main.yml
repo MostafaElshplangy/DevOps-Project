@@ -1,141 +1,78 @@
 ---
-- name: Validate NovaCart Docker Compose configuration
+- name: Validate the Docker Compose configuration
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, config, --quiet]
-    chdir: "{{ playbook_dir }}/../.."
+    argv: "{{ novacart_compose_cmd + ['config', '--quiet'] }}"
+    chdir: "{{ novacart_project_dir }}"
   changed_when: false
 
-- name: Start PostgreSQL database
+- name: Pull the published images
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, up, -d, postgres_db]
-    chdir: "{{ playbook_dir }}/../.."
-  register: postgres_up
+    argv: "{{ novacart_compose_cmd + ['pull'] }}"
+    chdir: "{{ novacart_project_dir }}"
+  when: not (novacart_rebuild | bool)
+
+- name: Rebuild application images from source
+  ansible.builtin.command:
+    argv: "{{ novacart_compose_cmd + ['build', '--pull', 'backend', 'frontend'] }}"
+    chdir: "{{ novacart_project_dir }}"
+  when: novacart_rebuild | bool
+
+- name: Start/update the NovaCart stack
+  ansible.builtin.command:
+    argv: "{{ novacart_compose_cmd + ['up', '-d', '--remove-orphans'] }}"
+    chdir: "{{ novacart_project_dir }}"
+  register: novacart_up
   changed_when: >
-    'Created' in (postgres_up.stdout + postgres_up.stderr)
-    or 'Recreated' in (postgres_up.stdout + postgres_up.stderr)
-    or 'Started' in (postgres_up.stdout + postgres_up.stderr)
+    'Created' in (novacart_up.stdout + novacart_up.stderr)
+    or 'Recreated' in (novacart_up.stdout + novacart_up.stderr)
+    or 'Started' in (novacart_up.stdout + novacart_up.stderr)
 
-- name: Wait for PostgreSQL to become ready
+- name: Wait for PostgreSQL to accept connections
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, exec, -T, postgres_db, pg_isready, -U, novacart_user, -d, novacart]
-    chdir: "{{ playbook_dir }}/../.."
-  register: postgres_ready
+    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'db', 'pg_isready', '-U', novacart_postgres_user, '-d', novacart_postgres_db] }}"
+    chdir: "{{ novacart_project_dir }}"
+  register: novacart_db_ready
   changed_when: false
-  retries: 20
-  delay: 3
-  until: postgres_ready.rc == 0
+  retries: 30
+  delay: 5
+  until: novacart_db_ready.rc == 0
 
-- name: Rebuild application images when requested
+- name: Wait for the backend health endpoint
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, build, backend, frontend]
-    chdir: "{{ playbook_dir }}/../.."
-  when: novacart_rebuild | default(false) | bool
-
-- name: Start Backend
-  ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, up, -d, backend]
-    chdir: "{{ playbook_dir }}/../.."
-  register: backend_up
-  changed_when: >
-    'Created' in (backend_up.stdout + backend_up.stderr)
-    or 'Recreated' in (backend_up.stdout + backend_up.stderr)
-    or 'Started' in (backend_up.stdout + backend_up.stderr)
-
-- name: Wait for Backend port
-  ansible.builtin.wait_for:
-    host: 127.0.0.1
-    port: 8000
-    state: started
-    timeout: 180
-
-- name: Verify Backend API response
-  ansible.builtin.uri:
-    url: http://127.0.0.1:8000/api/products/
-    method: GET
-    status_code: 200
-  register: backend_api
-  retries: 20
-  delay: 3
-  until: backend_api.status | default(0) == 200
+    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'backend', 'curl', '-fsS', 'http://127.0.0.1:8000/api/health/'] }}"
+    chdir: "{{ novacart_project_dir }}"
+  register: novacart_backend_health
   changed_when: false
+  retries: 30
+  delay: 5
+  until: novacart_backend_health.rc == 0
 
-- name: Configure NovaCart media and demo data
+- name: Configure media and demo data
   ansible.builtin.import_tasks: media.yml
+  when: novacart_seed_demo_data | bool
 
-- name: Start Frontend
+- name: Wait for the frontend health endpoint
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, up, -d, frontend]
-    chdir: "{{ playbook_dir }}/../.."
-  register: frontend_up
-  changed_when: >
-    'Created' in (frontend_up.stdout + frontend_up.stderr)
-    or 'Recreated' in (frontend_up.stdout + frontend_up.stderr)
-    or 'Started' in (frontend_up.stdout + frontend_up.stderr)
-
-- name: Wait for Frontend port
-  ansible.builtin.wait_for:
-    host: 127.0.0.1
-    port: 80
-    state: started
-    timeout: 180
-
-- name: Verify NovaCart Frontend HTTP response
-  ansible.builtin.uri:
-    url: http://127.0.0.1/
-    method: GET
-    status_code: 200
-  register: frontend_response
-  retries: 10
-  delay: 3
-  until: frontend_response.status | default(0) == 200
+    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'frontend', 'wget', '-q', '--spider', 'http://127.0.0.1/healthz'] }}"
+    chdir: "{{ novacart_project_dir }}"
+  register: novacart_frontend_health
   changed_when: false
+  retries: 20
+  delay: 5
+  until: novacart_frontend_health.rc == 0
 
-- name: Verify Products API through Nginx
-  ansible.builtin.uri:
-    url: http://127.0.0.1/api/products/
-    method: GET
-    status_code: 200
-    return_content: true
-  register: products_api
-  failed_when: >
-    products_api.status != 200
-    or products_api.json is not defined
-  changed_when: false
-
-- name: Verify all five product images
-  ansible.builtin.uri:
-    url: "http://127.0.0.1/media/products/{{ item }}"
-    method: GET
-    status_code: 200
-  loop:
-    - nova-x-smartphone.jpg
-    - novabook-pro-14.jpg
-    - smart-robot-vacuum.jpg
-    - usb-c-mechanical-keyboard.jpg
-    - wireless-headphones.jpg
-  register: image_response
-  failed_when: >
-    image_response.status != 200
-    or not (image_response.content_type | default('') is match('image/'))
-  changed_when: false
-
-- name: Get NovaCart containers status
+- name: Read the container status
   ansible.builtin.command:
-    argv: [docker, compose, -f, infrastructure/docker-compose.yml, -f, ansible/roles/deploy/files/docker-compose.override.yml, ps]
-    chdir: "{{ playbook_dir }}/../.."
+    argv: "{{ novacart_compose_cmd + ['ps'] }}"
+    chdir: "{{ novacart_project_dir }}"
   register: novacart_status
   changed_when: false
 
-- name: Display NovaCart deployment result
+- name: Display the deployment result
   ansible.builtin.debug:
     msg:
       - "NovaCart deployment completed successfully."
-      - "Backend API: HTTP 200"
-      - "Frontend: HTTP 200"
-      - "Products API: HTTP 200"
-      - "All five product images verified."
-      - "Persistent database and media volumes configured."
-
-- name: Display NovaCart containers status
-  ansible.builtin.debug:
-    var: novacart_status.stdout_lines
+      - "Backend health: OK"
+      - "Frontend health: OK"
+      - "Application URL: {{ novacart_public_url }}"
+      - "{{ novacart_status.stdout_lines }}"

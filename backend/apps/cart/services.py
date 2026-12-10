@@ -62,7 +62,7 @@ class CartService:
         """Validate product has sufficient stock."""
         if requested_total_qty > product.stock_quantity:
             raise OutOfStockException(
-                detail=f"Only {product.stock_quantity} items available in stock"
+                detail=f"Out of stock. Only {product.stock_quantity} items available"
             )
 
     @staticmethod

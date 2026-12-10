@@ -4,6 +4,8 @@
     <button class="btn-close" (click)="onCancel()" type="button">×</button>
   </div>
 
+  <div *ngIf="errorMessage" class="alert alert-error">{{ errorMessage }}</div>
+
   <form [formGroup]="form" (ngSubmit)="onSubmit()" class="form-content">
     <div class="form-group">
       <label for="name">Product Name <span class="required">*</span></label>

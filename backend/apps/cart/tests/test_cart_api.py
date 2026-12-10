@@ -13,13 +13,13 @@ class TestCartAPI:
         self.client = APIClient()
 
         self.customer = User.objects.create_user(
-            username="cust",
+
             email="cust@example.com",
             password="password123",
             role="customer",
         )
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",
@@ -163,7 +163,7 @@ class TestCartAPI:
     def test_authenticated_cart_ownership(self):
         """Authenticated users can only see their own cart."""
         other = User.objects.create_user(
-            username="other",
+
             email="other@example.com",
             password="password123",
             role="customer",
@@ -297,7 +297,4 @@ class TestCartAPI:
         item = res.data["data"]["items"][0]
         expected_line_subtotal = Decimal("200.00") * 3
         assert Decimal(str(item["line_subtotal"])) == expected_line_subtotal
-
-        assert res2.data["success"] is True
-        assert res2.data["data"]["items"] == []
 

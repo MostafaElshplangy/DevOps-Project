@@ -18,13 +18,13 @@ class TestCartMergeService:
 
     def setup_method(self):
         self.customer = User.objects.create_user(
-            username="cust",
+
             email="cust@example.com",
             password="password123",
             role="customer",
         )
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",
@@ -127,13 +127,13 @@ class TestCartMergeOnLogin:
         self.factory = RequestFactory()
 
         self.customer = User.objects.create_user(
-            username="cust",
+
             email="cust@example.com",
             password="password123",
             role="customer",
         )
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",
@@ -168,9 +168,9 @@ class TestCartMergeOnLogin:
         assert guest_items_count == 1
 
         res_login = self.client.post(
-            "/api/users/login/",
+            "/api/token/",
             {
-                "username": "cust",
+                "email": "cust@example.com",
                 "password": "password123",
             },
             format="json",
@@ -217,9 +217,9 @@ class TestCartMergeOnLogin:
         )
 
         res_login = self.client.post(
-            "/api/users/login/",
+            "/api/token/",
             {
-                "username": "cust",
+                "email": "cust@example.com",
                 "password": "password123",
             },
             format="json",
@@ -236,7 +236,7 @@ class TestCartRaceConditions:
 
     def setup_method(self):
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",
@@ -285,13 +285,13 @@ class TestThrottling:
     def setup_method(self):
         self.client = APIClient()
         self.seller = User.objects.create_user(
-            username="seller",
+
             email="seller@example.com",
             password="password123",
             role="seller",
         )
         self.customer = User.objects.create_user(
-            username="cust",
+
             email="cust@example.com",
             password="password123",
             role="customer",

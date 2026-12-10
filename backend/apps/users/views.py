@@ -21,6 +21,43 @@ from .services import UserEmailService
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == status.HTTP_200_OK:
+            self._merge_guest_cart(request, response)
+        return response
+
+    @staticmethod
+    def _merge_guest_cart(request, response):
+        """Move a guest (session) cart into the user cart after a successful login."""
+        from apps.cart.models import Cart
+        from apps.cart.services import CartService
+
+        session_key = getattr(request.session, "session_key", None)
+        user_id = (response.data.get("user") or {}).get("id")
+        if not session_key or not user_id:
+            return
+
+        guest_cart = Cart.objects.filter(
+            session_key=session_key, user__isnull=True
+        ).first()
+        if guest_cart is None:
+            return
+
+        user_cart, _ = Cart.objects.get_or_create(user_id=user_id)
+        try:
+            CartService.merge_cart(guest_cart=guest_cart, user_cart=user_cart)
+        except Exception:
+            # Never block a login because of a cart merge conflict.
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Could not merge guest cart %s into user cart %s",
+                guest_cart.pk,
+                user_cart.pk,
+                exc_info=True,
+            )
+
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]

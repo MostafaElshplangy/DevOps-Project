@@ -11,6 +11,7 @@ from .views.products import (
     AdminCategoryCreateView,
     AdminCategoryDetailView,
     AdminProductListView,
+    AdminProductDetailView,
     AdminProductSoftDeleteView,
     AdminProductUpdateView,
     AdminProductCreateView,
@@ -79,6 +80,12 @@ urlpatterns = [
     ),
 
     path(
+        "products/<int:pk>/",
+        AdminProductDetailView.as_view(),
+        name="admin-product-detail"
+    ),
+
+    path(
         "products/<int:pk>/delete/",
         AdminProductSoftDeleteView.as_view(),
         name="admin-product-delete"
@@ -129,6 +136,13 @@ urlpatterns = [
         "orders/<int:order_id>/update-status/",
         AdminOrderStatusUpdateView.as_view(),
         name="admin-order-update-status"
+    ),
+
+    # Alias used by the Angular admin panel.
+    path(
+        "orders/<int:order_id>/status/",
+        AdminOrderStatusUpdateView.as_view(),
+        name="admin-order-status"
     ),
 
     path(

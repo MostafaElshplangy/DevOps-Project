@@ -1,0 +1,56 @@
+---
+# ---------------------------------------------------------------------------
+# NovaCart Ansible defaults. Override per host/group or with -e.
+# Secrets should be kept in an ansible-vault file:
+#   ansible-vault create group_vars/all/vault.yml
+# and referenced as {{ vault_novacart_secret_key }} etc.
+# ---------------------------------------------------------------------------
+
+# Where the repository lives on the target host.
+novacart_project_dir: /opt/novacart
+novacart_repo_url: https://github.com/MostafaElshplangy/DevOps-Project.git
+novacart_repo_version: main
+
+# Compose files / env file (relative to novacart_project_dir).
+novacart_env_file: infrastructure/.env
+novacart_compose_file: infrastructure/docker-compose.yml
+
+# Public HTTP port exposed by the frontend container.
+novacart_http_port: 80
+
+# Rebuild images locally instead of pulling from Docker Hub.
+novacart_rebuild: false
+
+# Seed demo catalog data (safe to re-run).
+novacart_seed_demo_data: true
+
+# --- Application settings rendered into infrastructure/.env ----------------
+novacart_backend_image: mostafaelshplangy/novacart-backend
+novacart_frontend_image: mostafaelshplangy/novacart-frontend
+novacart_image_tag: latest
+
+novacart_debug: false
+novacart_secret_key: "{{ vault_novacart_secret_key | default('change-me-strong-django-secret') }}"
+novacart_app_version: "1.0.0"
+
+novacart_allowed_hosts: "{{ ansible_host | default(inventory_hostname) }},localhost,127.0.0.1"
+novacart_public_url: "http://{{ ansible_host | default(inventory_hostname) }}"
+novacart_cors_allowed_origins: "{{ novacart_public_url }}"
+novacart_csrf_trusted_origins: "{{ novacart_public_url }}"
+novacart_use_https: false
+
+novacart_postgres_version: "16"
+novacart_postgres_db: novacart
+novacart_postgres_user: novacart
+novacart_postgres_password: "{{ vault_novacart_db_password | default('change-me-strong-db-password') }}"
+
+novacart_log_level: INFO
+novacart_gunicorn_workers: 3
+
+novacart_email_backend: django.core.mail.backends.console.EmailBackend
+novacart_email_host: ""
+novacart_email_port: 587
+novacart_email_use_tls: true
+novacart_email_host_user: ""
+novacart_email_host_password: ""
+novacart_default_from_email: noreply@novacart.local

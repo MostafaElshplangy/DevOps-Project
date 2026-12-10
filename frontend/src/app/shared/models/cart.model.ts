@@ -1,7 +1,9 @@
 export interface CartItemProduct {
   id: number;
   name: string;
+  slug?: string;
   price: string;
+  stock_quantity?: number;
   primary_image: {
     id: number;
     image: string;
@@ -13,8 +15,11 @@ export interface CartItemProduct {
 export interface CartItem {
   id: number;
   product: CartItemProduct;
+  product_name: string;
+  product_price: string;
   quantity: number;
-  total: string;
+  line_subtotal: number;
+  total: number;
 }
 
 export interface Cart {
@@ -22,7 +27,13 @@ export interface Cart {
   user: number | null;
   session_key: string | null;
   items: CartItem[];
-  total_price: string;
+  subtotal: number;
+  tax: number;
+  shipping: number;
+  total: number;
+  total_price: number;
+  total_items: number;
+  coupon_code?: string | null;
   created_at: string;
   updated_at: string;
 }

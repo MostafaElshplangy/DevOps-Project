@@ -1,15 +1,119 @@
+from uuid import uuid4
+
 from django.apps import apps
-from apps.admin_panel.serializers import (
-    AdminProductUpdateSerializer,
-)
+from django.db.models import Q
 from rest_framework import generics
 from rest_framework import permissions
 from rest_framework import serializers
 from rest_framework import status
-
 from rest_framework.response import Response
 
 from core.permissions import IsAdminUser
+
+
+def _product_model():
+    return apps.get_model("products", "Product")
+
+
+def _category_model():
+    return apps.get_model("products", "Category")
+
+
+def _resolve_category(value):
+    """Accept a category id, slug or name (the admin UI sends a name)."""
+    if value in (None, ""):
+        return None
+
+    Category = _category_model()
+    queryset = Category.objects.all()
+
+    if isinstance(value, int) or (isinstance(value, str) and value.isdigit()):
+        return queryset.filter(pk=int(value)).first()
+
+    return (
+        queryset.filter(name__iexact=value).first()
+        or queryset.filter(slug=value).first()
+    )
+
+
+def serialize_category(category):
+    return {
+        "id": category.id,
+        "name": category.name,
+        "slug": category.slug,
+        "description": category.description,
+        "is_active": category.is_active,
+        "product_count": category.products.filter(is_deleted=False).count(),
+        "created_at": category.created_at.isoformat(),
+        "updated_at": category.updated_at.isoformat(),
+    }
+
+
+def serialize_product(product):
+    primary_image = next(
+        (image for image in product.images.all() if image.is_primary),
+        None,
+    ) or next(iter(product.images.all()), None)
+
+    return {
+        "id": product.id,
+        "name": product.name,
+        "slug": product.slug,
+        "sku": product.sku,
+        "description": product.description,
+        "price": str(product.price),
+        "stock": product.stock_quantity,
+        "stock_quantity": product.stock_quantity,
+        "category": product.category.name,
+        "category_id": product.category_id,
+        "seller": product.seller.email if product.seller else None,
+        "image_url": primary_image.image.url if primary_image else "",
+        "approval_status": product.approval_status,
+        "is_active": product.is_active,
+        "is_deleted": product.is_deleted,
+        "created_at": product.created_at.isoformat(),
+        "updated_at": product.updated_at.isoformat(),
+    }
+
+
+def apply_product_update(product, incoming, partial=True):
+    """Apply an admin product update from a loosely-typed payload."""
+    if not incoming and partial:
+        raise serializers.ValidationError("No valid product fields provided.")
+
+    fields_to_save = []
+
+    for field in ("name", "description"):
+        if field in incoming:
+            setattr(product, field, incoming[field])
+            fields_to_save.append(field)
+
+    if "price" in incoming:
+        product.price = incoming["price"]
+        fields_to_save.append("price")
+
+    stock = incoming.get("stock_quantity", incoming.get("stock"))
+    if stock is not None:
+        product.stock_quantity = int(stock)
+        fields_to_save.append("stock_quantity")
+
+    if "is_active" in incoming:
+        product.is_active = bool(incoming["is_active"])
+        fields_to_save.append("is_active")
+
+    if "category" in incoming:
+        category = _resolve_category(incoming["category"])
+        if category is None:
+            raise serializers.ValidationError("Category not found.")
+        product.category = category
+        fields_to_save.append("category")
+
+    if not fields_to_save:
+        raise serializers.ValidationError("No valid product fields provided.")
+
+    product.full_clean()
+    product.save(update_fields=fields_to_save)
+    return product
 
 
 class CategoryInputSerializer(serializers.Serializer):
@@ -18,101 +122,33 @@ class CategoryInputSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False)
 
 
-class AdminCategoryListView(generics.ListAPIView):
+class AdminCategoryListView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
-    def list(self, request, *args, **kwargs):
-        Category = apps.get_model(
-            "products",
-            "Category"
-        )
+    def get(self, request, *args, **kwargs):
+        Category = _category_model()
 
-        queryset = Category.objects.all().order_by(
-            "-created_at"
-        )
+        queryset = Category.objects.all().order_by("-created_at")
 
-        data = [
-            {
-                "id": category.id,
-                "name": category.name,
-                "slug": category.slug,
-                "description": category.description,
-                "is_active": category.is_active,
-            }
-            for category in queryset
-        ]
+        search = request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(name__icontains=search)
 
-        return Response(data)
+        page = self.paginate_queryset(queryset)
+        if page is None:
+            return Response([serialize_category(c) for c in queryset])
 
-class AdminProductApproveView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]
-
-    def patch(self, request, *args, **kwargs):
-        Product = apps.get_model("products", "Product")
-
-        product = Product.objects.filter(
-            pk=kwargs["pk"]
-        ).first()
-
-        if not product:
-            raise serializers.ValidationError(
-                "Product not found."
-            )
-
-        product.approval_status = (
-            Product.ApprovalStatus.APPROVED
-        )
-
-        product.save(
-            update_fields=["approval_status"]
-        )
-
-        return Response(
-            {
-                "message": "Product approved successfully."
-            },
-            status=status.HTTP_200_OK,
+        return self.get_paginated_response(
+            [serialize_category(category) for category in page]
         )
 
 
-class AdminProductRejectView(generics.GenericAPIView):
-    permission_classes = [IsAdminUser]
-
-    def patch(self, request, *args, **kwargs):
-        Product = apps.get_model("products", "Product")
-
-        product = Product.objects.filter(
-            pk=kwargs["pk"]
-        ).first()
-
-        if not product:
-            raise serializers.ValidationError(
-                "Product not found."
-            )
-
-        product.approval_status = (
-            Product.ApprovalStatus.REJECTED
-        )
-
-        product.save(
-            update_fields=["approval_status"]
-        )
-
-        return Response(
-            {
-                "message": "Product rejected successfully."
-            },
-            status=status.HTTP_200_OK,
-        )
 class AdminCategoryCreateView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
     serializer_class = CategoryInputSerializer
 
     def post(self, request, *args, **kwargs):
-        Category = apps.get_model(
-            "products",
-            "Category"
-        )
+        Category = _category_model()
 
         incoming = request.data or {}
 
@@ -145,14 +181,8 @@ class AdminCategoryCreateView(generics.GenericAPIView):
         category.save()
 
         return Response(
-            {
-                "id": category.id,
-                "name": category.name,
-                "slug": category.slug,
-                "description": category.description,
-                "is_active": category.is_active,
-            },
-            status=status.HTTP_201_CREATED
+            serialize_category(category),
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -160,26 +190,18 @@ class AdminCategoryDetailView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
     def get_category(self, pk):
-        Category = apps.get_model(
-            "products",
-            "Category"
-        )
-
-        category = Category.objects.filter(
-            pk=pk
-        ).first()
+        category = _category_model().objects.filter(pk=pk).first()
 
         if not category:
-            raise serializers.ValidationError(
-                "Category not found."
-            )
+            raise serializers.ValidationError("Category not found.")
 
         return category
 
+    def get(self, request, *args, **kwargs):
+        return Response(serialize_category(self.get_category(kwargs.get("pk"))))
+
     def patch(self, request, *args, **kwargs):
-        category = self.get_category(
-            kwargs.get("pk")
-        )
+        category = self.get_category(kwargs.get("pk"))
 
         incoming = request.data or {}
 
@@ -211,159 +233,176 @@ class AdminCategoryDetailView(generics.GenericAPIView):
 
         category.full_clean()
 
-        category.save(
-            update_fields=list(payload.keys())
-        )
+        category.save(update_fields=list(payload.keys()))
 
-        return Response(
-            {
-                "id": category.id,
-                "name": category.name,
-                "slug": category.slug,
-                "description": category.description,
-                "is_active": category.is_active,
-            }
-        )
+        return Response(serialize_category(category))
+
+    put = patch
 
     def delete(self, request, *args, **kwargs):
-        category = self.get_category(
-            kwargs.get("pk")
-        )
+        category = self.get_category(kwargs.get("pk"))
 
         category.is_active = False
 
-        category.save(
-            update_fields=["is_active"]
-        )
+        category.save(update_fields=["is_active"])
+
+        return Response({"message": "Category disabled successfully"})
+
+
+class AdminProductApproveView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request, *args, **kwargs):
+        Product = _product_model()
+
+        product = Product.objects.filter(pk=kwargs["pk"]).first()
+
+        if not product:
+            raise serializers.ValidationError("Product not found.")
+
+        product.approval_status = Product.ApprovalStatus.APPROVED
+
+        product.save(update_fields=["approval_status"])
 
         return Response(
-            {
-                "message":
-                "Category disabled successfully"
-            }
+            {"message": "Product approved successfully."},
+            status=status.HTTP_200_OK,
         )
+
+
+class AdminProductRejectView(generics.GenericAPIView):
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request, *args, **kwargs):
+        Product = _product_model()
+
+        product = Product.objects.filter(pk=kwargs["pk"]).first()
+
+        if not product:
+            raise serializers.ValidationError("Product not found.")
+
+        product.approval_status = Product.ApprovalStatus.REJECTED
+
+        product.save(update_fields=["approval_status"])
+
+        return Response(
+            {"message": "Product rejected successfully."},
+            status=status.HTTP_200_OK,
+        )
+
 
 class AdminProductCreateView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
     def post(self, request, *args, **kwargs):
-        Product = apps.get_model("products", "Product")
+        Product = _product_model()
 
         incoming = request.data or {}
 
-        writable_fields = {
-            field.name
-            for field in Product._meta.fields
-            if field.name not in {
-                "id",
-                "pk",
-                "created_at",
-                "updated_at",
-                "slug",
-            }
-        }
+        name = (incoming.get("name") or "").strip()
+        if not name:
+            raise serializers.ValidationError("Product name is required.")
 
-        payload = {
-            key: value
-            for key, value in incoming.items()
-            if key in writable_fields
-        }
+        category = _resolve_category(incoming.get("category"))
+        if category is None:
+            raise serializers.ValidationError("Category not found.")
 
-        if not payload:
-            raise serializers.ValidationError(
-                "No valid product fields provided."
+        seller_id = incoming.get("seller")
+        seller = request.user
+        if seller_id:
+            seller = (
+                apps.get_model("users", "User")
+                .objects.filter(pk=seller_id)
+                .first()
             )
+            if seller is None:
+                raise serializers.ValidationError("Seller not found.")
+
+        price = incoming.get("price")
+        if price in (None, ""):
+            raise serializers.ValidationError("Price is required.")
+
+        stock = incoming.get("stock_quantity", incoming.get("stock", 0))
+
+        sku = (incoming.get("sku") or "").strip() or (
+            f"ADM-{uuid4().hex[:10].upper()}"
+        )
 
         product = Product.objects.create(
-            category_id=payload["category"],
-            seller_id=payload["seller"],
-            name=payload["name"],
-            description=payload.get("description"),
-            sku=payload["sku"],
-            price=payload["price"],
-            stock_quantity=payload["stock_quantity"],
+            category=category,
+            seller=seller,
+            name=name,
+            description=incoming.get("description") or "",
+            sku=sku,
+            price=price,
+            stock_quantity=int(stock or 0),
         )
+
+        product.refresh_from_db()
 
         return Response(
             {
-                "id": product.pk,
-                "message": "Product created successfully."
+                "message": "Product created successfully.",
+                **serialize_product(product),
             },
-            status=status.HTTP_201_CREATED
+            status=status.HTTP_201_CREATED,
         )
-    
+
+
 class AdminProductRestoreView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
     def patch(self, request, *args, **kwargs):
-        Product = apps.get_model("products", "Product")
+        Product = _product_model()
 
-        product = Product.objects.filter(
-            pk=kwargs["pk"]
-        ).first()
+        product = Product.objects.filter(pk=kwargs["pk"]).first()
 
         if not product:
-            raise serializers.ValidationError(
-                "Product not found."
-            )
+            raise serializers.ValidationError("Product not found.")
 
         product.is_deleted = False
         product.save(update_fields=["is_deleted"])
 
         return Response(
-            {
-                "message": "Product restored successfully."
-            },
-            status=status.HTTP_200_OK
+            {"message": "Product restored successfully."},
+            status=status.HTTP_200_OK,
         )
-class AdminProductListView(generics.ListAPIView):
+
+
+class AdminProductListView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
-    def list(self, request, *args, **kwargs):
-        Product = apps.get_model(
-            "products",
-            "Product"
+    def get(self, request, *args, **kwargs):
+        Product = _product_model()
+
+        queryset = (
+            Product.objects.filter(is_deleted=False)
+            .select_related("category", "seller")
+            .prefetch_related("images")
+            .order_by("-created_at")
         )
 
-        queryset = Product.objects.filter(
-            is_deleted=False
-        ).select_related(
-            "category",
-            "seller"
+        search = request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(sku__icontains=search)
+                | Q(seller__email__icontains=search)
+            )
+
+        page = self.paginate_queryset(queryset)
+        if page is None:
+            return Response([serialize_product(p) for p in queryset])
+
+        return self.get_paginated_response(
+            [serialize_product(product) for product in page]
         )
 
-        data = [
-            {
-                "id": product.id,
-                "name": product.name,
-                "sku": product.sku,
-                "price": str(product.price),
-                "stock_quantity": product.stock_quantity,
-                "category": product.category.name,
-                "seller": product.seller.email,
-                "is_active": product.is_active,
-                "is_deleted": product.is_deleted,
-            }
-            for product in queryset
-        ]
 
-        return Response(data)
+class AdminOrSellerOwnsProductPermission(permissions.BasePermission):
+    message = "Only admin or the product owner can perform this action."
 
-
-class AdminOrSellerOwnsProductPermission(
-    permissions.BasePermission
-):
-    message = (
-        "Only admin or the product owner "
-        "can perform this action."
-    )
-
-    def has_object_permission(
-        self,
-        request,
-        view,
-        obj
-    ):
+    def has_object_permission(self, request, view, obj):
         user = request.user
 
         if (
@@ -376,133 +415,63 @@ class AdminOrSellerOwnsProductPermission(
         return obj.seller == user
 
 
-class AdminProductSoftDeleteView(
-    generics.GenericAPIView
-):
+class AdminProductSoftDeleteView(generics.GenericAPIView):
     permission_classes = [
         permissions.IsAuthenticated,
         AdminOrSellerOwnsProductPermission,
     ]
 
     def get_product(self, pk):
-        Product = apps.get_model(
-            "products",
-            "Product"
-        )
-
-        product = Product.objects.filter(
-            pk=pk,
-            is_deleted=False
-        ).first()
+        product = _product_model().objects.filter(pk=pk, is_deleted=False).first()
 
         if not product:
-            raise serializers.ValidationError(
-                "Product not found."
-            )
+            raise serializers.ValidationError("Product not found.")
 
         return product
 
     def delete(self, request, *args, **kwargs):
-        product = self.get_product(
-            kwargs.get("pk")
-        )
+        product = self.get_product(kwargs.get("pk"))
 
-        self.check_object_permissions(
-            request,
-            product
-        )
+        self.check_object_permissions(request, product)
 
         product.soft_delete()
 
-        return Response(
-            {
-                "message":
-                "Product soft deleted successfully"
-            }
-        )
-    
+        return Response({"message": "Product soft deleted successfully"})
 
-class AdminProductUpdateView(
-    generics.GenericAPIView
-):
+
+class AdminProductUpdateView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
-    serializer_class = (
-        AdminProductUpdateSerializer
-    )
 
-    def patch(
-        self,
-        request,
-        *args,
-        **kwargs
-    ):
-        Product = apps.get_model(
-            "products",
-            "Product"
-        )
-
-        Category = apps.get_model(
-            "products",
-            "Category"
-        )
-
-        product = Product.objects.filter(
-            pk=kwargs.get("pk"),
-            is_deleted=False
-        ).first()
+    def get_product(self, pk):
+        product = _product_model().objects.filter(pk=pk, is_deleted=False).first()
 
         if not product:
-            raise serializers.ValidationError(
-                "Product not found."
-            )
+            raise serializers.ValidationError("Product not found.")
 
-        serializer = self.get_serializer(
-            data=request.data
+        return product
+
+    def patch(self, request, *args, **kwargs):
+        product = self.get_product(kwargs.get("pk"))
+
+        apply_product_update(product, request.data or {}, partial=True)
+
+        return Response(
+            {
+                "message": "Product updated successfully",
+                **serialize_product(product),
+            }
         )
 
-        serializer.is_valid(
-            raise_exception=True
-        )
+    put = patch
 
-        data = serializer.validated_data
 
-        if "name" in data:
-            product.name = data["name"]
+class AdminProductDetailView(AdminProductUpdateView):
+    """GET / PUT / PATCH / DELETE on /api/admin/products/<pk>/."""
 
-        if "description" in data:
-            product.description = data[
-                "description"
-            ]
+    def get(self, request, *args, **kwargs):
+        return Response(serialize_product(self.get_product(kwargs.get("pk"))))
 
-        if "price" in data:
-            product.price = data["price"]
-
-        if "stock_quantity" in data:
-            product.stock_quantity = data[
-                "stock_quantity"
-            ]
-
-        if "is_active" in data:
-            product.is_active = data[
-                "is_active"
-            ]
-
-        if "category" in data:
-            category = Category.objects.filter(
-                pk=data["category"]
-            ).first()
-
-            if not category:
-                raise serializers.ValidationError(
-                    "Category not found."
-                )
-
-            product.category = category
-
-        product.full_clean()
-        product.save()
-
-        return Response({
-            "message":
-            "Product updated successfully"
-        })
+    def delete(self, request, *args, **kwargs):
+        product = self.get_product(kwargs.get("pk"))
+        product.soft_delete()
+        return Response({"message": "Product soft deleted successfully"})

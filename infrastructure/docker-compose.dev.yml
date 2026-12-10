@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# NovaCart local development stack (hot reload, source bind mounts).
+#
+#   docker compose -f infrastructure/docker-compose.dev.yml up --build
+#
+# Backend:  http://localhost:8000
+# Frontend: http://localhost:4200  (or http://localhost:8080 with the container)
+# ---------------------------------------------------------------------------
+name: novacart-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: novacart_dev_db
+    environment:
+      POSTGRES_DB: novacart
+      POSTGRES_USER: novacart
+      POSTGRES_PASSWORD: novacart
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novacart -d novacart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - novacart_dev
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: novacart_dev_backend
+    command: python manage.py runserver 0.0.0.0:8000
+    environment:
+      SECRET_KEY: dev-insecure-key
+      DEBUG: "true"
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CORS_ALLOW_ALL_ORIGINS: "true"
+      CSRF_TRUSTED_ORIGINS: http://localhost:4200,http://localhost:8080
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: novacart
+      DB_USER: novacart
+      DB_PASSWORD: novacart
+      DB_HOST: db
+      DB_PORT: "5432"
+      RUN_MIGRATIONS: "true"
+      SERVE_MEDIA: "true"
+    volumes:
+      - ../backend:/app
+      - dev_media:/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - novacart_dev
+
+  frontend:
+    image: node:20-alpine
+    container_name: novacart_dev_frontend
+    working_dir: /app
+    command: sh -c "npm install && npm start"
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ../frontend:/app
+      - dev_node_modules:/app/node_modules
+    ports:
+      - "4200:4200"
+    depends_on:
+      - backend
+    networks:
+      - novacart_dev
+
+volumes:
+  postgres_dev_data:
+  dev_media:
+  dev_node_modules:
+
+networks:
+  novacart_dev:
+    driver: bridge
