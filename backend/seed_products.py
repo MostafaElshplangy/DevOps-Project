@@ -1,4 +1,4 @@
-# seed_products.py - Seed 30 products with categories and images
+# seed_products.py - Seed 35 products with categories and images
 # Run: .\.venv-test\Scripts\python seed_products.py
 import os
 import django
@@ -17,7 +17,7 @@ from django.db import transaction
 User = get_user_model()
 
 print("=" * 60)
-print("STARTING SEEDING: 30 Products with Categories & Images")
+print("STARTING SEEDING: 35 Products with Categories & Images")
 print("=" * 60)
 
 # === 1. Create Categories ===
@@ -28,6 +28,9 @@ categories_data = [
     {"name": "Home & Garden", "description": "Home and garden items"},
     {"name": "Sports", "description": "Sports and fitness equipment"},
     {"name": "Books", "description": "Books and literature"},
+    {"name": "Computer Accessories", "description": "Keyboards, laptop accessories and everyday computer essentials"},
+    {"name": "Audio", "description": "Headphones and personal audio equipment"},
+    {"name": "Smart Home", "description": "Connected home devices and smart appliances"},
 ]
 
 categories = []
@@ -77,8 +80,8 @@ seller_user.set_unusable_password()
 seller_user.save(update_fields=["role", "is_active", "is_staff", "is_superuser", "password"])
 print(f"   Catalog owner ready (ID: {seller_user.id}; inactive; no usable password)")
 
-# === 3. Product Data (30 products) ===
-print("\n[3/5] Creating 30 Products...")
+# === 3. Product Data (35 products) ===
+print("\n[3/5] Creating 35 Products...")
 products_payload = [
     # Electronics (6 products)
     {"name": "Smart Phone X", "description": "Phone with great camera and long battery life", "price": "299.99", "stock": 10, "category_idx": 0, "image_idx": 0},
@@ -115,6 +118,12 @@ products_payload = [
     {"name": "History of Ancient Civilizations", "description": "Detailed history from pyramets to modern era", "price": "38.99", "stock": 30, "category_idx": 4, "image_idx": 2},
     {"name": "Philosophy Basics", "description": "Introduction to critical thinking and logic", "price": "29.99", "stock": 40, "category_idx": 4, "image_idx": 2},
     {"name": "Children's Bedtime Stories", "description": "Classic bedtime stories for kids ages 3-8", "price": "12.99", "stock": 150, "category_idx": 4, "image_idx": 3},
+    # New catalog additions
+    {"name": "Compact Mechanical Keyboard", "description": "Compact mechanical keyboard with tactile switches and a clean desk-friendly layout", "price": "59.99", "stock": 18, "category_idx": 5, "image_idx": 3},
+    {"name": "NovaBook Pro 14", "description": "Slim 14-inch productivity laptop for work, study and everyday multitasking", "price": "899.99", "stock": 6, "category_idx": 5, "image_idx": 1},
+    {"name": "Studio Wireless Headphones", "description": "Over-ear wireless headphones with cushioned ear pads and clear everyday audio", "price": "79.99", "stock": 14, "category_idx": 6, "image_idx": 4},
+    {"name": "Smart Robot Vacuum", "description": "Smart floor-cleaning robot designed for convenient scheduled home cleaning", "price": "249.99", "stock": 9, "category_idx": 7, "image_idx": 2},
+    {"name": "Nova X Smartphone Plus", "description": "Large-screen smartphone with a high-resolution camera and all-day battery", "price": "399.99", "stock": 11, "category_idx": 0, "image_idx": 0},
 ]
 
 # === 4. Create products with images ===
