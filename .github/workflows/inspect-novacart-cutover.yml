@@ -70,13 +70,11 @@ jobs:
             echo "===== STOP ONLY THE STALLED NEXT.JS IMAGE BUILD ====="
             for pid in 211259 211271 211289 214674; do
               if [ -r "/proc/$pid/cmdline" ]; then
-                cmd="$(tr '\\0' ' ' < "/proc/$pid/cmdline")"
-                case "$cmd" in
-                  *"novacart-nextjs"*|*"t37k16l76umnqjdaqx4u5touo"*)
-                    echo "Stopping isolated Next.js build process PID $pid"
-                    kill -TERM "$pid" 2>/dev/null || true
-                    ;;
-                esac
+                cmd="$(tr '\000' ' ' < "/proc/$pid/cmdline")"
+                if printf '%s' "$cmd" | grep -qE 'novacart-nextjs|t37k16l76umnqjdaqx4u5touo'; then
+                  echo "Stopping isolated Next.js build process PID $pid"
+                  kill -TERM "$pid" 2>/dev/null || true
+                fi
               fi
             done
             echo "===== ACTIVE DEPLOY PROCESSES ====="
