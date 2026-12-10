@@ -1,2 +1,39 @@
-"use client";import {useEffect,useState} from "react";
-export function DirectionToggle(){const[rtl,setRtl]=useState(false);useEffect(()=>{const saved=localStorage.getItem("novacart-direction");if(saved==="rtl"){setRtl(true);document.documentElement.dir="rtl";document.documentElement.lang="ar";}},[]);function toggle(){const next=!rtl;setRtl(next);document.documentElement.dir=next?"rtl":"ltr";document.documentElement.lang=next?"ar":"en";localStorage.setItem("novacart-direction",next?"rtl":"ltr");}return <button onClick={toggle} aria-label="Toggle text direction" className="rounded-xl border px-2 py-2 text-xs font-bold">{rtl?"العربية":"EN"}</button>}
+"use client";
+import { useEffect, useState } from "react";
+
+const STORAGE_KEY = "novacart-direction";
+
+export function DirectionToggle() {
+  const [rtl, setRtl] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const nextRtl = saved === "rtl";
+    setRtl(nextRtl);
+    document.documentElement.dir = nextRtl ? "rtl" : "ltr";
+    // Direction is a layout preference, not a language switch. Keep the
+    // document language English until translated copy is actually available.
+    document.documentElement.lang = "en";
+  }, []);
+
+  function toggle() {
+    const nextRtl = !rtl;
+    setRtl(nextRtl);
+    document.documentElement.dir = nextRtl ? "rtl" : "ltr";
+    document.documentElement.lang = "en";
+    window.localStorage.setItem(STORAGE_KEY, nextRtl ? "rtl" : "ltr");
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label="Toggle layout direction"
+      aria-pressed={rtl}
+      title="Changes text direction only; it does not translate the interface"
+      className="rounded-xl border px-2 py-2 text-xs font-bold"
+    >
+      {rtl ? "RTL" : "LTR"}
+    </button>
+  );
+}
