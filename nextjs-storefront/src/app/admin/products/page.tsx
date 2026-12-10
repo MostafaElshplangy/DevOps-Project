@@ -1,0 +1,3 @@
+import {prisma} from "@/lib/prisma";import {AdminProductsManager} from "@/components/admin-products-manager";
+export const dynamic="force-dynamic";
+export default async function AdminProducts(){const[products,categories,brands]=await Promise.all([prisma.product.findMany({include:{category:true,brand:true,images:true},orderBy:{createdAt:"desc"}}),prisma.category.findMany({orderBy:{name:"asc"}}),prisma.brand.findMany({orderBy:{name:"asc"}})]);return <AdminProductsManager products={products} categories={categories} brands={brands}/>}
