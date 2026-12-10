@@ -67,6 +67,18 @@ jobs:
             docker system df
             echo "===== BUILD PROCESSES ====="
             ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build' | grep -v grep | tail -60 || true
+            echo "===== STOP ONLY THE STALLED NEXT.JS IMAGE BUILD ====="
+            for pid in 211259 211271 211289 214674; do
+              if [ -r "/proc/$pid/cmdline" ]; then
+                cmd="$(tr '\\0' ' ' < "/proc/$pid/cmdline")"
+                case "$cmd" in
+                  *"novacart-nextjs"*|*"t37k16l76umnqjdaqx4u5touo"*)
+                    echo "Stopping isolated Next.js build process PID $pid"
+                    kill -TERM "$pid" 2>/dev/null || true
+                    ;;
+                esac
+              fi
+            done
             echo "===== ACTIVE DEPLOY PROCESSES ====="
             ps -eo pid,etime,args | grep -E 'docker compose|docker build|git fetch|git reset|drone-ssh|novacart-nextjs' | grep -v grep || true
             echo "===== NEXT.JS BUILD PROCESSES NOW ====="
