@@ -31,6 +31,13 @@
           class="address-input"
         ></textarea>
       </div>
+      <div class="form-section payment-section">
+        <h3>💳 Payment method (simulation)</h3>
+        <label class="payment-option"><input type="radio" name="paymentMethod" [(ngModel)]="paymentMethod" value="cash_on_delivery"> Cash on delivery</label>
+        <label class="payment-option"><input type="radio" name="paymentMethod" [(ngModel)]="paymentMethod" value="card_demo"> Card payment (demo only — no card details requested)</label>
+        <label class="payment-option"><input type="radio" name="paymentMethod" [(ngModel)]="paymentMethod" value="wallet_demo"> Digital wallet (demo only)</label>
+        <p class="demo-notice">Demo checkout: this records a sample order only. No payment, shipping, or stock deduction will take place.</p>
+      </div>
     </div>
 
     <!-- Right: Summary -->
@@ -70,7 +77,7 @@
         (click)="placeOrder()"
         [disabled]="placing || !address.trim()"
       >
-        <span *ngIf="!placing">🛍️ Place Order</span>
+        <span *ngIf="!placing">🛍️ Place Demo Order</span>
         <span *ngIf="placing">Placing order...</span>
       </button>
     </div>
