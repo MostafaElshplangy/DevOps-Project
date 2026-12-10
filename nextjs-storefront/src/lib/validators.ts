@@ -1,0 +1,3 @@
+import { z } from "zod";
+export const registerSchema = z.object({name:z.string().trim().min(2).max(80),email:z.string().trim().email().max(160),password:z.string().min(8).max(100)});
+export const addressSchema = z.object({fullName:z.string().trim().min(2).max(100),phone:z.string().trim().min(7).max(30),line1:z.string().trim().min(4).max(180),line2:z.string().trim().max(180).optional(),city:z.string().trim().min(2).max(80),region:z.string().trim().max(80).optional(),postalCode:z.string().trim().max(20).optional(),country:z.string().trim().min(2).max(80).default("Egypt")});
