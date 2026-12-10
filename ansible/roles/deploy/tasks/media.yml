@@ -1,7 +1,7 @@
 ---
 - name: Ensure the product media directory exists
   ansible.builtin.command:
-    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'backend', 'mkdir', '-p', '/app/media/products'] }}"
+    argv: "{{ novacart_compose_cmd + ['exec', '-u', '0', '-T', 'backend', 'sh', '-c', 'mkdir -p /app/media/products && chown -R app:app /app/media'] }}"
     chdir: "{{ novacart_project_dir }}"
   changed_when: false
 
@@ -28,10 +28,9 @@
     label: "{{ item.item }}"
   when: item.rc == 1
 
-- name: Seed the NovaCart demo catalog
+- name: Seed the complete 30-product NovaCart catalog
   ansible.builtin.command:
-    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'backend', 'python', 'manage.py', 'shell'] }}"
-    stdin: "{{ lookup('ansible.builtin.file', role_path + '/files/seed_novacart.py') }}"
+    argv: "{{ novacart_compose_cmd + ['exec', '-T', 'backend', 'python', '/app/seed_products.py'] }}"
     chdir: "{{ novacart_project_dir }}"
   register: novacart_seed
   changed_when: "'SEED_CHANGED=1' in novacart_seed.stdout"
