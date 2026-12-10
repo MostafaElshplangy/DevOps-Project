@@ -87,34 +87,43 @@ jobs:
             done
 
             COMPOSE="docker compose --project-name novacart-nextjs --env-file $ENV_FILE -f nextjs-storefront/docker-compose.yml"
-            echo "==> Building and starting the new app privately on port 3000"
-            $COMPOSE up -d --build
+            echo "==> Ensuring the new database is running"
+            $COMPOSE up -d db
+            echo "==> Building the new app image without interrupting the current site"
+            $COMPOSE build app
+
+            echo "==> Starting an isolated smoke-test container on localhost:3000"
+            docker rm -f novacart-nextjs-smoke >/dev/null 2>&1 || true
+            $COMPOSE run -d --no-deps --name novacart-nextjs-smoke -p 127.0.0.1:3000:3000 app
             healthy=0
             for i in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+              if curl -fsS http://127.0.0.1:3000/api/health >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then
                 healthy=1
                 break
               fi
               sleep 5
             done
             if [ "$healthy" -ne 1 ]; then
-              echo "New Next.js app did not become healthy. Old site remains untouched."
-              $COMPOSE logs --tail=120
+              echo "New Next.js app failed its private smoke test. Existing public site remains untouched."
+              docker logs --tail=120 novacart-nextjs-smoke || true
+              docker rm -f novacart-nextjs-smoke || true
               exit 1
             fi
-            curl -fsS http://127.0.0.1:3000/ >/dev/null
+            docker rm -f novacart-nextjs-smoke >/dev/null
 
-            echo "==> New app passed private health checks. Switching port 80."
-            if ! docker stop novacart_frontend; then
-              echo "Could not stop the old frontend container; aborting cutover."
-              exit 1
+            echo "==> Smoke test passed. Switching the app to public port 80."
+            OLD_FRONT_STATE="$(docker inspect -f '{{.State.Running}}' novacart_frontend 2>/dev/null || echo false)"
+            if [ "$OLD_FRONT_STATE" = "true" ]; then
+              docker stop novacart_frontend
             fi
             sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=0.0.0.0/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=80/' "$ENV_FILE"
-            if ! $COMPOSE up -d --force-recreate app; then
-              echo "Cutover failed; restoring old frontend."
+            if ! $COMPOSE up -d --no-deps --force-recreate app; then
+              echo "Cutover failed; restoring the previous storefront and its services."
               $COMPOSE stop app || true
               sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=127.0.0.1/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=3000/' "$ENV_FILE"
-              $COMPOSE up -d app || true
+              $COMPOSE up -d --no-deps app || true
+              docker start novacart_db || true
+              docker start novacart_backend || true
               docker start novacart_frontend || true
               exit 1
             fi
@@ -128,10 +137,12 @@ jobs:
               sleep 5
             done
             if [ "$healthy" -ne 1 ]; then
-              echo "Public-port health check failed; rolling back to old frontend."
+              echo "Public-port health check failed; rolling back to the previous storefront."
               $COMPOSE stop app || true
               sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=127.0.0.1/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=3000/' "$ENV_FILE"
-              $COMPOSE up -d app || true
+              $COMPOSE up -d --no-deps app || true
+              docker start novacart_db || true
+              docker start novacart_backend || true
               docker start novacart_frontend || true
               exit 1
             fi
