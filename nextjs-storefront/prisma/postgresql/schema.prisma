@@ -88,6 +88,7 @@ model CartItem {
   userId    String
   productId String
   quantity  Int     @default(1)
+  selectedOptionsJson String @default("{}")
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   @@unique([userId, productId])
@@ -123,6 +124,7 @@ model OrderItem {
   productName     String
   unitPriceCents  Int
   quantity        Int
+  selectedOptionsJson String @default("{}")
   order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product         Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 }
