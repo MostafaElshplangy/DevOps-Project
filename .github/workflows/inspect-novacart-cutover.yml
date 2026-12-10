@@ -77,6 +77,8 @@ jobs:
             docker compose ls -a || true
             docker image ls --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}' | head -30
             docker buildx ls || true
+            docker buildx inspect default || true
+            docker info --format 'Server={{.ServerVersion}} Driver={{.Driver}}' || true
             echo "===== RECENT DOCKER EVENTS ====="
             timeout 8s docker events --since 5m --until "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --format '{{.Time}} {{.Type}} {{.Action}} {{.Actor.Attributes.name}}' | tail -60 || true
             echo "===== NEXT.JS CONTAINERS ====="
