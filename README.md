@@ -44,6 +44,11 @@ Ansible playbooks and (optional) Kubernetes manifests are included.
 
 For a tool-by-tool explanation of the project, including the Ansible playbook sequence, Docker/Compose architecture, AWS EC2/SSH setup, GitHub Actions CI/CD workflows, database/media handling, optional Kubernetes/monitoring components, troubleshooting, and team ownership, see **[DevOps Tooling & Team Handover Guide](docs/DEVOPS_TOOLING_GUIDE.md)**.
 
+## DevOps team handover
+
+- **[DevOps Tooling & Team Handover Guide](docs/DEVOPS_TOOLING_GUIDE.md):** explains what each tool does, where its configuration lives, and how the project workflows fit together.
+- **[Code Walkthrough — شرح الكود ببساطة](docs/CODE_WALKTHROUGH.md):** explains the actual Dockerfiles, Compose files, GitHub Actions, Ansible playbooks, database schema, and deployment flow with annotated snippets, practical commands, and short presentation answers.
+
 ## Repository layout
 
 ```
