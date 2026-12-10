@@ -1,0 +1,45 @@
+name: Inspect NovaCart EC2 before Next.js cutover
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/inspect-novacart-cutover.yml"]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read-only production inspection
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: ${{ secrets.EC2_PORT || 22 }}
+          script_stop: true
+          command_timeout: 5m
+          script: |
+            set -eu
+            echo "===== HOST ====="
+            hostname
+            echo "===== RUNNING CONTAINERS ====="
+            docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+            echo "===== NGINX ROUTING (NO SECRETS) ====="
+            sudo nginx -T 2>/dev/null | grep -E 'server_name|listen |proxy_pass|root ' || true
+            echo "===== DEPLOYMENT DIRECTORIES ====="
+            for d in /opt/novacart /opt/novacart-nextjs /opt/novacart-nextjs/repo; do
+              if [ -d "$d" ]; then echo "EXISTS: $d"; else echo "MISSING: $d"; fi
+            done
+            echo "===== ENV FILE PRESENCE ONLY ====="
+            for f in /opt/novacart/infrastructure/.env /opt/novacart-nextjs/.env; do
+              if [ -f "$f" ]; then echo "EXISTS: $f"; else echo "MISSING: $f"; fi
+            done
+            echo "===== DOCKER VOLUMES ====="
+            docker volume ls
+            echo "===== HOST LISTENERS ====="
+            sudo ss -lntp | grep -E ':(80|443|3000|8000|5432)\\b' || true
+            echo "===== OLD STACK COMPOSE STATUS ====="
+            if [ -f /opt/novacart/infrastructure/docker-compose.yml ] && [ -f /opt/novacart/infrastructure/.env ]; then
+              cd /opt/novacart
+              docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml ps
+            fi
