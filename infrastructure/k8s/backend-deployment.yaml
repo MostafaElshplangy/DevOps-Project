@@ -3,7 +3,12 @@ kind: Deployment
 metadata:
   name: novacart-backend
 spec:
-  replicas: 2
+  # replicas managed by novacart-backend-hpa
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: novacart-backend
@@ -17,10 +22,32 @@ spec:
         image: mostafaelshplangy/novacart-backend:latest
         ports:
         - containerPort: 8000
+        envFrom:
+        - configMapRef:
+            name: novacart-backend-config
+        env:
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: novacart-backend-secret
+              key: secret-key
         resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
           limits:
             memory: "512Mi"
             cpu: "500m"
+        readinessProbe:
+          tcpSocket:
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 20
 ---
 apiVersion: v1
 kind: Service
