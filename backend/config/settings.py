@@ -7,7 +7,6 @@ See ``.env.example`` in the repository root for the full list of variables.
 """
 
 import os
-import warnings
 from django.core.exceptions import ImproperlyConfigured
 from datetime import timedelta
 from pathlib import Path
