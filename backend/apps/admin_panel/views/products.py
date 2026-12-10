@@ -42,6 +42,7 @@ def serialize_category(category):
         "name": category.name,
         "slug": category.slug,
         "description": category.description,
+        "image": category.image.url if category.image else None,
         "is_active": category.is_active,
         "product_count": category.products.filter(is_deleted=False).count(),
         "created_at": category.created_at.isoformat(),
