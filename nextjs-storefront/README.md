@@ -1,21 +1,21 @@
 # NovaCart Next.js Storefront
 
-A demo e-commerce application using Next.js App Router, TypeScript, Tailwind CSS, Framer Motion, Prisma, NextAuth Credentials, bcrypt, Zod and Recharts.
+Demo e-commerce project built with Next.js App Router, TypeScript, Tailwind CSS, Framer Motion, Prisma, NextAuth Credentials, bcrypt, Zod and Recharts.
 
-## Local setup (Node 20+, SQLite)
+## Local run (Node.js 20+, SQLite)
 ```bash
 cd nextjs-storefront
 cp .env.example .env
 npm install
 npm run prisma:generate:sqlite
-npx prisma migrate dev --schema prisma/schema.sqlite.prisma --name init
+npm run prisma:migrate:dev -- --name init
 npm run seed
 npm run dev
 ```
-Open http://localhost:3000. Demo admin: `admin@demo.com` / `Admin123!`. Change this password before exposing the application.
+Open http://localhost:3000. Demo admin credentials: `admin@demo.com` / `Admin123!`. Change the password before exposing the app.
 
-## Production (PostgreSQL)
-Set `DATABASE_URL` to your PostgreSQL connection string, then run:
+## PostgreSQL production commands
+Set the production `DATABASE_URL` and run:
 ```bash
 npm run prisma:generate:postgres
 npm run prisma:migrate:deploy
@@ -23,13 +23,13 @@ npm run seed
 npm run build
 npm start
 ```
-Two Prisma schema files are maintained in parallel because Prisma's datasource provider is a schema-level choice: SQLite for local development, PostgreSQL for production. Keep them synchronized when changing models.
+Separate schema and migration folders are maintained because SQLite and PostgreSQL use different Prisma datasource providers.
 
-## Quality commands
+## Checks
 ```bash
 npm run lint
 npm run typecheck
 npm test
 ```
 
-Product images in the demo seed use placeholder/remote image URLs. Replace with owned or licensed assets before public launch. All checkout orders are demonstration records only: no gateway, card details, payment, charge or inventory decrement.
+The seed creates 24 sample products, 6 categories, 12 brands and one admin account. Product image URLs are demo imagery and should be replaced with owned/licensed assets for public use. Orders are demo records only: no payment gateway, card data, real charge or inventory decrement.

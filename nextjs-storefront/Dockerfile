@@ -5,7 +5,7 @@ RUN npm install --no-audit --no-fund
 COPY . .
 ARG DATABASE_URL="postgresql://build:build@localhost:5432/build"
 ENV DATABASE_URL=$DATABASE_URL
-RUN npx prisma generate --schema prisma/schema.postgresql.prisma
+RUN npx prisma generate --schema prisma/postgresql/schema.prisma
 RUN npm run build
 FROM node:20-alpine AS runner
 WORKDIR /app
