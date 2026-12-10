@@ -61,6 +61,12 @@ jobs:
             fi
             echo "===== ALL HOST LISTENERS ====="
             sudo ss -lntp || true
+            echo "===== HOST RESOURCES ====="
+            free -h
+            df -h /
+            docker system df
+            echo "===== BUILD PROCESSES ====="
+            ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build' | grep -v grep | tail -60 || true
             echo "===== ACTIVE DEPLOY PROCESSES ====="
             ps -eo pid,etime,args | grep -E 'docker compose|docker build|git fetch|git reset|drone-ssh|novacart-nextjs' | grep -v grep || true
             echo "===== NEXT.JS ENV FILE STATUS ====="
