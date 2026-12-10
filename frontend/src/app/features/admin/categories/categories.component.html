@@ -40,6 +40,7 @@
     <table class="categories-table" *ngIf="categories.length > 0">
       <thead>
         <tr>
+          <th>Image</th>
           <th>Name</th>
           <th>Description</th>
           <th>Slug</th>
@@ -50,6 +51,7 @@
       </thead>
       <tbody>
         <tr *ngFor="let category of categories">
+          <td class="image-cell"><img *ngIf="category.image" [src]="category.image" [alt]="category.name" loading="lazy" /><span *ngIf="!category.image">—</span></td>
           <td class="name-cell">{{ category.name }}</td>
           <td class="description-cell">{{ category.description || 'N/A' }}</td>
           <td class="slug-cell">{{ category.slug }}</td>
