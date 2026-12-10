@@ -1,0 +1,4 @@
+"use client";
+import {useState} from "react";
+import {useRouter} from "next/navigation";
+export function CartActions({itemId,quantity}:{itemId:string;quantity:number}){const[busy,setBusy]=useState(false);const router=useRouter();async function change(q:number){setBusy(true);const r=await fetch(`/api/cart/${itemId}`,{method:q===0?"DELETE":"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({quantity:q})});setBusy(false);if(r.ok)router.refresh();}return <div className="flex items-center gap-2"><button disabled={busy||quantity<=1} onClick={()=>change(quantity-1)} className="h-8 w-8 rounded-lg border">−</button><span>{quantity}</span><button disabled={busy} onClick={()=>change(quantity+1)} className="h-8 w-8 rounded-lg border">+</button><button disabled={busy} onClick={()=>change(0)} className="ml-2 text-sm font-bold text-rose-600">Remove</button></div>}
