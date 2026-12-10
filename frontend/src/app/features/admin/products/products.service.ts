@@ -32,47 +32,42 @@ export interface ProductCreatePayload {
   image_url?: string;
 }
 
-@Injectable({
-  providedIn: "root",
-})
+@Injectable({ providedIn: "root" })
 export class AdminProductsService {
   private apiUrl = environment.apiUrl || "";
 
   constructor(private http: HttpClient) {}
 
-  // Get all products (admin view) with optional filters
   getProducts(page: number = 1, search?: string): Observable<ProductListResponse> {
-    let params = new HttpParams()
-      .set("page", page.toString())
-      .set("page_size", "10");
-
-    if (search && search.trim()) {
-      params = params.set("search", search.trim());
-    }
-
-    return this.http
-      .get<any>(`${this.apiUrl}/admin/products/`, { params })
+    let params = new HttpParams().set("page", page.toString()).set("page_size", "10");
+    if (search && search.trim()) params = params.set("search", search.trim());
+    return this.http.get<any>(`${this.apiUrl}/admin/products/`, { params })
       .pipe(map((response) => response?.data ?? response));
   }
 
-  // Get single product
   getProduct(id: number): Observable<Product> {
-    return this.http
-      .get<any>(`${this.apiUrl}/admin/products/${id}/`)
+    return this.http.get<any>(`${this.apiUrl}/admin/products/${id}/`)
       .pipe(map((response) => response?.data ?? response));
   }
 
-  // Create product
   createProduct(payload: ProductCreatePayload): Observable<Product> {
-    return this.http.post<Product>(`${this.apiUrl}/admin/products/create/`, payload);
+    return this.http.post<any>(`${this.apiUrl}/admin/products/create/`, payload)
+      .pipe(map((response) => response?.data ?? response));
   }
 
-  // Update product
   updateProduct(id: number, payload: Partial<ProductCreatePayload>): Observable<Product> {
-    return this.http.patch<Product>(`${this.apiUrl}/admin/products/${id}/`, payload);
+    return this.http.patch<any>(`${this.apiUrl}/admin/products/${id}/`, payload)
+      .pipe(map((response) => response?.data ?? response));
   }
 
-  // Delete product (soft delete)
+  uploadProductImage(productId: number, image: File): Observable<any> {
+    const formData = new FormData();
+    formData.append("image", image);
+    formData.append("is_primary", "true");
+    formData.append("alt_text", image.name);
+    return this.http.post(`${this.apiUrl}/products/${productId}/upload_image/`, formData);
+  }
+
   deleteProduct(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/admin/products/${id}/`);
   }
