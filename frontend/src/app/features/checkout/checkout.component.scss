@@ -208,3 +208,8 @@
   .checkout-layout { grid-template-columns: 1fr; }
   .order-summary { position: static; }
 }
+
+.payment-section { margin-top: 1.5rem; }
+.payment-option { display:flex; align-items:center; gap:.65rem; padding:.8rem .9rem; margin:.55rem 0; border:1px solid var(--clr-border,#e5e7eb); border-radius:10px; cursor:pointer; color:var(--clr-text,#1f2937); }
+.payment-option:has(input:checked) { border-color:var(--clr-primary,#2563eb); background:var(--clr-primary-light,#eff6ff); }
+.demo-notice { margin:.9rem 0 0; padding:.8rem; border-radius:9px; background:#eff6ff; color:#1e40af; font-size:.88rem; line-height:1.5; }
