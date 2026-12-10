@@ -69,6 +69,8 @@ jobs:
             ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build' | grep -v grep | tail -60 || true
             echo "===== ACTIVE DEPLOY PROCESSES ====="
             ps -eo pid,etime,args | grep -E 'docker compose|docker build|git fetch|git reset|drone-ssh|novacart-nextjs' | grep -v grep || true
+            echo "===== NEXT.JS BUILD PROCESSES NOW ====="
+            ps -ef --forest | grep -E 'dockerd|buildkit|buildx|docker compose|npm|next build|prisma migrate|tsx prisma' | grep -v grep | tail -60 || true
             echo "===== NEXT.JS ENV FILE STATUS ====="
             if [ -f "$HOME/.novacart-nextjs.env" ]; then stat -c '%a %U %G %n' "$HOME/.novacart-nextjs.env"; else echo "NOT CREATED"; fi
             echo "===== NEXT.JS CONTAINERS ====="
