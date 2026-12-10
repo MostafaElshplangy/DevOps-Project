@@ -149,6 +149,23 @@ jobs:
               sleep 5
             done
 
+            echo "==> Preparing product media"
+            docker compose --env-file infrastructure/.env \
+              -f infrastructure/docker-compose.yml exec -u 0 -T backend \
+              sh -c 'mkdir -p /app/media/products && chown -R app:app /app/media'
+
+            for image in nova-x-smartphone.jpg novabook-pro-14.jpg smart-robot-vacuum.jpg usb-c-mechanical-keyboard.jpg wireless-headphones.jpg; do
+              docker compose --env-file infrastructure/.env \
+                -f infrastructure/docker-compose.yml cp \
+                "ansible/roles/deploy/files/product-images/${image}" \
+                "backend:/app/media/products/${image}"
+            done
+
+            echo "==> Seeding the complete NovaCart catalog"
+            docker compose --env-file infrastructure/.env \
+              -f infrastructure/docker-compose.yml exec -T backend \
+              python /app/seed_products.py
+
             echo "==> Backend health:"
             docker compose --env-file infrastructure/.env \
               -f infrastructure/docker-compose.yml exec -T backend \
