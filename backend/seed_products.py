@@ -7,6 +7,7 @@ django.setup()
 
 from django.contrib.auth import get_user_model
 from decimal import Decimal
+from django.utils.text import slugify
 from apps.products.models import Category, Product, ProductImage
 from django.utils.text import slugify
 from django.db import transaction
@@ -32,15 +33,18 @@ for i, cat_data in enumerate(categories_data):
     cat, created = Category.objects.get_or_create(
         name=cat_data["name"],
         defaults={
-            "slug": cat_data["name"].lower().replace(" ", "-"),
+            "slug": slugify(cat_data["name"]),
             "description": cat_data["description"],
             "is_active": True,
         }
     )
-    if not cat.is_active or cat.description != cat_data["description"]:
+    desired_slug = slugify(cat_data["name"])
+    if (not cat.is_active or cat.description != cat_data["description"]
+            or cat.slug != desired_slug):
         cat.is_active = True
         cat.description = cat_data["description"]
-        cat.save(update_fields=["is_active", "description", "updated_at"])
+        cat.slug = desired_slug
+        cat.save(update_fields=["is_active", "description", "slug", "updated_at"])
     if created:
         print(f"   ✅ Created category: {cat.name}")
     else:
