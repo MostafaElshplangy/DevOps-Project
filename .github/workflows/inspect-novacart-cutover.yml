@@ -38,8 +38,13 @@ jobs:
             docker volume ls
             echo "===== HOST LISTENERS ====="
             sudo ss -lntp | grep -E ':(80|443|3000|8000|5432)\\b' || true
-            echo "===== OLD STACK COMPOSE STATUS ====="
-            if [ -f /opt/novacart/infrastructure/docker-compose.yml ] && [ -f /opt/novacart/infrastructure/.env ]; then
-              cd /opt/novacart
-              docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml ps
-            fi
+            echo "===== COMPOSE CONTAINER LABELS ====="
+            for name in novacart_frontend novacart_backend novacart_db; do
+              echo "--- $name ---"
+              docker inspect --format '{{json .Config.Labels}}' "$name" 2>/dev/null || true
+              docker inspect --format 'Image={{.Config.Image}} Mounts={{json .Mounts}}' "$name" 2>/dev/null || true
+            done
+            echo "===== FRONTEND NGINX ROUTING ====="
+            docker exec novacart_frontend sh -c 'nginx -T 2>/dev/null | grep -E "server_name|listen |proxy_pass|root "' 2>/dev/null || true
+            echo "===== CONTAINER NETWORKS ====="
+            docker network ls
