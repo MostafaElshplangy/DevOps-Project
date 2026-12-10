@@ -61,5 +61,13 @@ jobs:
             fi
             echo "===== ALL HOST LISTENERS ====="
             sudo ss -lntp || true
+            echo "===== NEXT.JS CONTAINERS ====="
+            docker ps -a --filter name=novacart-nextjs --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+            echo "===== NEXT.JS COMPOSE STATUS ====="
+            if [ -f "$HOME/.novacart-nextjs.env" ] && [ -f "$HOME/DevOps-Project/nextjs-storefront/docker-compose.yml" ]; then
+              cd "$HOME/DevOps-Project"
+              docker compose --project-name novacart-nextjs --env-file "$HOME/.novacart-nextjs.env" -f nextjs-storefront/docker-compose.yml ps
+              docker compose --project-name novacart-nextjs --env-file "$HOME/.novacart-nextjs.env" -f nextjs-storefront/docker-compose.yml logs --tail=30 app db
+            fi
             echo "===== CONTAINER NETWORKS ====="
             docker network ls
