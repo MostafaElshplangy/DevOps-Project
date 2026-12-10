@@ -1,0 +1,163 @@
+# seed_products.py - Seed 30 products with categories and images
+# Run: .\.venv-test\Scripts\python seed_products.py
+import os
+import django
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+django.setup()
+
+from django.contrib.auth import get_user_model
+from decimal import Decimal
+from apps.products.models import Category, Product, ProductImage
+from apps.sellers.models import SellerProfile
+from django.db import transaction
+
+User = get_user_model()
+
+print("=" * 60)
+print("STARTING SEEDING: 30 Products with Categories & Images")
+print("=" * 60)
+
+# === 1. Create Categories ===
+print("\n[1/5] Creating Categories...")
+categories_data = [
+    {"name": "Electronics", "description": "Devices and smart electronics"},
+    {"name": "Clothing", "description": "Clothing, shoes and accessories"},
+    {"name": "Home & Garden", "description": "Home and garden items"},
+    {"name": "Sports", "description": "Sports and fitness equipment"},
+    {"name": "Books", "description": "Books and literature"},
+]
+
+categories = []
+for i, cat_data in enumerate(categories_data):
+    cat, created = Category.objects.get_or_create(
+        name=cat_data["name"],
+        defaults={
+            "slug": cat_data["name"].lower().replace(" ", "-"),
+            "description": cat_data["description"],
+            "is_active": True,
+        }
+    )
+    if created:
+        print(f"   ✅ Created category: {cat.name}")
+    else:
+        print(f"   ⚠️ Category already exists: {cat.name}")
+    categories.append(cat)
+
+# === 2. Create/Seller ===
+print("\n[2/5] Creating Seller...")
+seller_email = "demo-seller@novacart.local"
+seller_user, _ = User.objects.get_or_create(
+    email=seller_email,
+    defaults={
+        "password": "demo12345",
+        "role": "seller",
+        "first_name": "Demo",
+        "last_name": "Seller",
+        "is_staff": True,
+        "is_superuser": False,
+    }
+)
+seller_profile, _ = SellerProfile.objects.get_or_create(user=seller_user)
+print(f"   ✅ Seller profile ready (ID: {seller_profile.id})")
+
+# === 3. Product Data (30 products) ===
+print("\n[3/5] Creating 30 Products...")
+products_payload = [
+    # Electronics (6 products)
+    {"name": "Smart Phone X", "description": "Phone with great camera and long battery life", "price": "299.99", "stock": 10, "category_idx": 0, "image_idx": 0},
+    {"name": "Wireless Headphones", "description": "Noise cancelling over-ear headphones", "price": "99.99", "stock": 25, "category_idx": 0, "image_idx": 1},
+    {"name": "Smart Watch", "description": "Health tracking smartwatch with heart rate monitor", "price": "199.99", "stock": 15, "category_idx": 0, "image_idx": 2},
+    {"name": "Tablet Pro", "description": "10-inch tablet with stylus and keyboard cover", "price": "349.99", "stock": 8, "category_idx": 0, "image_idx": 3},
+    {"name": "Gaming Laptop", "description": "High-performance gaming laptop with RTX graphics", "price": "1299.99", "stock": 3, "category_idx": 0, "image_idx": 4},
+    {"name": "Smart Camera", "description": "4K resolution smart camera with zoom lens", "price": "499.99", "stock": 5, "category_idx": 0, "image_idx": 0},
+    # Clothing (6 products)
+    {"name": "Cotton T-Shirt", "description": "100% organic cotton comfortable t-shirt", "price": "19.99", "stock": 50, "category_idx": 1, "image_idx": 1},
+    {"name": "Jeans Classic", "description": "Classic fit denim jeans, durable and stylish", "price": "45.99", "stock": 30, "category_idx": 1, "image_idx": 2},
+    {"name": "Running Shoes", "description": "Lightweight breathable running shoes for marathon", "price": "79.99", "stock": 40, "category_idx": 1, "image_idx": 3},
+    {"name": "Winter Jacket", "description": "Warm waterproof winter jacket with hood", "price": "129.99", "stock": 20, "category_idx": 1, "image_idx": 4},
+    {"name": "Summer Dress", "description": "Light and flowy summer dress for everyday wear", "price": "34.99", "stock": 35, "category_idx": 1, "image_idx": 0},
+    {"name": "Leather Belt", "description": "Genuine leather belt, classic design", "price": "29.99", "stock": 60, "category_idx": 1, "image_idx": 1},
+    # Home & Garden (6 products)
+    {"name": "Ergonomic Chair", "description": "Office ergonomic chair with lumbar support", "price": "149.99", "stock": 12, "category_idx": 2, "image_idx": 2},
+    {"name": "LED Lamp", "description": "Modern LED dimmable desk lamp", "price": "39.99", "stock": 45, "category_idx": 2, "image_idx": 3},
+    {"name": "Bed Sheets Set", "description": "4-piece premium cotton bed sheets set", "price": "59.99", "stock": 25, "category_idx": 2, "image_idx": 4},
+    {"name": "Kitchen Blender", "description": "High-speed 1500W kitchen blender", "price": "89.99", "stock": 18, "category_idx": 2, "image_idx": 0},
+    {"name": "Wall Clock", "description": "Silent wall clock with silent quartz movement", "price": "24.99", "stock": 70, "category_idx": 2, "image_idx": 1},
+    {"name": "Plant Pot Set", "description": "3 ceramic plant pots for indoor gardening", "price": "34.99", "stock": 50, "category_idx": 2, "image_idx": 2},
+    # Sports (6 products)
+    {"name": "Yoga Mat", "description": "Non-slip 6mm yoga mat for all types of yoga", "price": "29.99", "stock": 35, "category_idx": 3, "image_idx": 3},
+    {"name": "Dumbbells Set", "description": "2.5kg-5kg adjustable dumbbells set with rack", "price": "89.99", "stock": 15, "category_idx": 3, "image_idx": 4},
+    {"name": "Tennis Racket", "description": "Professional tennis racket with graphite frame", "price": "129.99", "stock": 10, "category_idx": 3, "image_idx": 0},
+    {"name": "Football", "description": "Size 5 official match football", "price": "39.99", "stock": 100, "category_idx": 3, "image_idx": 1},
+    {"name": "Basketball", "description": "Official size 7 basketball for professional play", "price": "49.99", "stock": 80, "category_idx": 3, "image_idx": 2},
+    {"name": "Running Shorts", "description": "Moisture-wicking running shorts with built-in liner", "price": "24.99", "stock": 90, "category_idx": 3, "image_idx": 3},
+    # Books (6 products)
+    {"name": "Python Programming Handbook", "description": "Complete guide to learning Python programming", "price": "45.99", "stock": 20, "category_idx": 4, "image_idx": 4},
+    {"name": "Science Fiction Collection", "description": "Best science fiction novels of the decade", "price": "15.99", "stock": 100, "category_idx": 4, "image_idx": 0},
+    {"name": "Cooking Masterclass", "description": "Easy recipes for beginners to cook like a chef", "price": "32.99", "stock": 50, "category_idx": 4, "image_idx": 1},
+    {"name": "History of Ancient Civilizations", "description": "Detailed history from pyramets to modern era", "price": "38.99", "stock": 30, "category_idx": 4, "image_idx": 2},
+    {"name": "Philosophy Basics", "description": "Introduction to critical thinking and logic", "price": "29.99", "stock": 40, "category_idx": 4, "image_idx": 2},
+    {"name": "Children's Bedtime Stories", "description": "Classic bedtime stories for kids ages 3-8", "price": "12.99", "stock": 150, "category_idx": 4, "image_idx": 3},
+]
+
+# === 4. Create products with images ===
+print("\n[4/5] Creating Products with Images...")
+image_files = [
+    "nova-x-smartphone.jpg",
+    "novabook-pro-14.jpg",
+    "smart-robot-vacuum.jpg",
+    "usb-c-mechanical-keyboard.jpg",
+    "wireless-headphones.jpg",
+]
+
+with transaction.atomic():
+    for i, p in enumerate(products_payload):
+        cat = categories[p["category_idx"]]
+        # Cycle through images
+        image_name = image_files[p["image_idx"] % len(image_files)]
+        image_alt = f"Product image for {p['name']}"
+        
+        # Create product
+        product, created = Product.objects.get_or_create(
+            sku=f"NV-{i+1:03d}",
+            defaults={
+                "name": p["name"],
+                "description": p["description"],
+                "price": Decimal(p["price"]),
+                "stock_quantity": p["stock"],
+                "category": cat,
+                "seller": seller_profile,
+                "is_active": True,
+                "approval_status": "APPROVED",
+                "slug": f"{p['name'].lower().replace(' ', '-').replace('&', '').replace("'", '')}",
+            }
+        )
+        
+        # Attach image if product has no primary image
+        if not product.images.filter(is_primary=True).exists():
+            try:
+                product.images.create(
+                    image=f"products/{image_name}",
+                    is_primary=True,
+                    alt_text=image_alt
+                )
+            except Exception as e:
+                print(f"   ⚠️ Image error for {product.name}: {e}")
+        
+        status = "✅ Created" if created else "⚠️ Exists"
+        print(f"   {status}: {product.name:20s} - {cat.name:12s} - {product.price:8s} - Image: {image_name}")
+    
+    created_count = Product.objects.filter(is_deleted=False).count()
+
+print(f"\n   ✅ Finished: {created_count} products in database")
+
+# === 5. Summary ===
+print("\n[5/5] SEEDING SUMMARY")
+print("=" * 60)
+print(f"Categories active: {Category.objects.filter(is_active=True).count()}")
+print(f"Products (active): {Product.objects.filter(is_active=True, is_deleted=False).count()}")
+print(f"Products total: {Product.objects.count()}")
+print(f"Seller user: {seller_user.email}")
+print("=" * 60)
+print("SEEDING COMPLETE SUCCESSFULLY!")
+print("=" * 60)
