@@ -44,7 +44,7 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels -r /wheels/requir
 COPY . .
 
 # Collect Django admin/DRF static files into the image (served by WhiteNoise).
-RUN SECRET_KEY=build-only python manage.py collectstatic --noinput --clear \
+RUN SECRET_KEY=build-only-static-collection-key-not-used-at-runtime-0123456789abcdef python manage.py collectstatic --noinput --clear \
     && mkdir -p /app/media \
     && chown -R app:app /app
 
