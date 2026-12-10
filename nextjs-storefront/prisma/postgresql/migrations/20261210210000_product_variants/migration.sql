@@ -1,0 +1,1 @@
+ALTER TABLE "Product" ADD COLUMN "variantsJson" TEXT NOT NULL DEFAULT '[]';
