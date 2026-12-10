@@ -7,6 +7,7 @@ export interface Category {
   name: string;
   description: string;
   slug: string;
+  image?: string | null;
   product_count: number;
   created_at: string;
   updated_at: string;
@@ -19,47 +20,32 @@ export interface CategoryListResponse {
   results: Category[];
 }
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class CategoriesService {
   private apiUrl = '/api/admin/categories/';
 
   constructor(private http: HttpClient) {}
 
   getCategories(page: number = 1, searchTerm?: string): Observable<CategoryListResponse> {
-    let params = new HttpParams()
-      .set('page', page.toString())
-      .set('page_size', '10');
-
-    if (searchTerm && searchTerm.trim()) {
-      params = params.set('search', searchTerm.trim());
-    }
-
-    return this.http
-      .get<any>(this.apiUrl, { params })
+    let params = new HttpParams().set('page', page.toString()).set('page_size', '10');
+    if (searchTerm && searchTerm.trim()) params = params.set('search', searchTerm.trim());
+    return this.http.get<any>(this.apiUrl, { params })
       .pipe(map((response) => response?.data ?? response));
   }
 
   getCategory(categoryId: number): Observable<Category> {
-    return this.http
-      .get<any>(`${this.apiUrl}${categoryId}/`)
+    return this.http.get<any>(`${this.apiUrl}${categoryId}/`)
       .pipe(map((response) => response?.data ?? response));
   }
 
-  createCategory(data: {
-    name: string;
-    description: string;
-    slug: string;
-  }): Observable<{ message: string; category: Category }> {
-    return this.http.post<any>(`${this.apiUrl}create/`, data);
+  createCategory(data: FormData): Observable<Category> {
+    return this.http.post<any>(`${this.apiUrl}create/`, data)
+      .pipe(map((response) => response?.data ?? response));
   }
 
-  updateCategory(
-    categoryId: number,
-    data: { name: string; description: string; slug: string }
-  ): Observable<{ message: string; category: Category }> {
-    return this.http.patch<any>(`${this.apiUrl}${categoryId}/`, data);
+  updateCategory(categoryId: number, data: FormData): Observable<Category> {
+    return this.http.patch<any>(`${this.apiUrl}${categoryId}/`, data)
+      .pipe(map((response) => response?.data ?? response));
   }
 
   deleteCategory(categoryId: number): Observable<{ message: string }> {
