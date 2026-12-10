@@ -20,6 +20,7 @@ export class CheckoutComponent implements OnInit {
   success: string | null = null;
 
   address = '';
+  paymentMethod: 'cash_on_delivery' | 'card_demo' | 'wallet_demo' = 'cash_on_delivery';
 
   private apiUrl = environment.apiUrl;
 
@@ -56,9 +57,9 @@ export class CheckoutComponent implements OnInit {
     this.placing = true;
     this.error = null;
 
-    this.http.post<any>(`${this.apiUrl}/orders/`, { address: this.address }).subscribe({
+    this.http.post<any>(`${this.apiUrl}/orders/`, { address: this.address, payment_method: this.paymentMethod }).subscribe({
       next: (order) => {
-        this.success = `Order #${order.id} placed successfully!`;
+        this.success = `Demo order #${order.id} saved. No payment was collected and stock was not changed.`;
         this.placing = false;
         setTimeout(() => {
           this.router.navigate(['/profile/orders']);
