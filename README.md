@@ -40,6 +40,10 @@ Ansible playbooks and (optional) Kubernetes manifests are included.
                         └──────────────────────────────────────────┘
 ```
 
+## DevOps team handover
+
+For a tool-by-tool explanation of the project, including the Ansible playbook sequence, Docker/Compose architecture, AWS EC2/SSH setup, GitHub Actions CI/CD workflows, database/media handling, optional Kubernetes/monitoring components, troubleshooting, and team ownership, see **[DevOps Tooling & Team Handover Guide](docs/DEVOPS_TOOLING_GUIDE.md)**.
+
 ## Repository layout
 
 ```
