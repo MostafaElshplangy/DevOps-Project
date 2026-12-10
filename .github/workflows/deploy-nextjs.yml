@@ -2,12 +2,12 @@ name: Deploy Next.js Storefront to EC2
 on:
   push:
     branches: [main]
-    paths: ["nextjs-storefront/**"]
+    paths: ["nextjs-storefront/**", ".github/workflows/deploy-nextjs.yml"]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: deploy-nextjs-storefront
+  group: deploy-novacart-production
   cancel-in-progress: false
 jobs:
   verify:
@@ -35,7 +35,7 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy to isolated EC2 directory
+      - name: Prepare, verify, and cut over production
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -43,19 +43,102 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: ${{ secrets.EC2_PORT || 22 }}
           script_stop: true
-          command_timeout: 20m
+          command_timeout: 35m
           script: |
             set -euo pipefail
-            cd /opt/novacart-nextjs/repo
+            REPO_DIR="$HOME/DevOps-Project"
+            if [ ! -d "$REPO_DIR/.git" ]; then
+              git clone https://github.com/MostafaElshplangy/DevOps-Project.git "$REPO_DIR"
+            fi
+            cd "$REPO_DIR"
             git fetch origin main
             git reset --hard origin/main
-            docker compose --env-file /opt/novacart-nextjs/.env -f nextjs-storefront/docker-compose.yml up -d --build --remove-orphans
-            for i in $(seq 1 30); do
+
+            ENV_FILE="$HOME/.novacart-nextjs.env"
+            if [ ! -f "$ENV_FILE" ]; then
+              umask 077
+              POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+              AUTH_SECRET="$(openssl rand -hex 48)"
+              ADMIN_PASSWORD="$(openssl rand -hex 20)"
+              cat > "$ENV_FILE" <<EOF
+            POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+            AUTH_SECRET=$AUTH_SECRET
+            NEXTAUTH_URL=http://52.91.46.137
+            NEXT_PUBLIC_APP_URL=http://52.91.46.137
+            ADMIN_EMAIL=admin@demo.com
+            ADMIN_PASSWORD=$ADMIN_PASSWORD
+            APP_BIND_ADDRESS=127.0.0.1
+            APP_HOST_PORT=3000
+            EOF
+              cat > "$HOME/novacart-admin-credentials.txt" <<EOF
+            NovaCart administrator
+            URL: http://52.91.46.137/sign-in
+            Email: admin@demo.com
+            Password: $ADMIN_PASSWORD
+            EOF
+              chmod 600 "$ENV_FILE" "$HOME/novacart-admin-credentials.txt"
+            fi
+            chmod 600 "$ENV_FILE"
+            for key in POSTGRES_PASSWORD AUTH_SECRET NEXTAUTH_URL ADMIN_EMAIL ADMIN_PASSWORD; do
+              if ! grep -q "^$key=" "$ENV_FILE"; then
+                echo "Required production setting $key is missing from $ENV_FILE"
+                exit 1
+              fi
+            done
+
+            COMPOSE="docker compose --project-name novacart-nextjs --env-file $ENV_FILE -f nextjs-storefront/docker-compose.yml"
+            echo "==> Building and starting the new app privately on port 3000"
+            $COMPOSE up -d --build
+            healthy=0
+            for i in $(seq 1 60); do
               if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
-                echo "NovaCart Next.js is healthy."
-                exit 0
+                healthy=1
+                break
               fi
               sleep 5
             done
-            docker compose --env-file /opt/novacart-nextjs/.env -f nextjs-storefront/docker-compose.yml logs --tail=100
-            exit 1
+            if [ "$healthy" -ne 1 ]; then
+              echo "New Next.js app did not become healthy. Old site remains untouched."
+              $COMPOSE logs --tail=120
+              exit 1
+            fi
+            curl -fsS http://127.0.0.1:3000/ >/dev/null
+
+            echo "==> New app passed private health checks. Switching port 80."
+            if ! docker stop novacart_frontend; then
+              echo "Could not stop the old frontend container; aborting cutover."
+              exit 1
+            fi
+            sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=0.0.0.0/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=80/' "$ENV_FILE"
+            if ! $COMPOSE up -d --force-recreate app; then
+              echo "Cutover failed; restoring old frontend."
+              $COMPOSE stop app || true
+              sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=127.0.0.1/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=3000/' "$ENV_FILE"
+              $COMPOSE up -d app || true
+              docker start novacart_frontend || true
+              exit 1
+            fi
+
+            healthy=0
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1/api/health >/dev/null && curl -fsS http://127.0.0.1/ >/dev/null; then
+                healthy=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$healthy" -ne 1 ]; then
+              echo "Public-port health check failed; rolling back to old frontend."
+              $COMPOSE stop app || true
+              sed -i 's/^APP_BIND_ADDRESS=.*/APP_BIND_ADDRESS=127.0.0.1/; s/^APP_HOST_PORT=.*/APP_HOST_PORT=3000/' "$ENV_FILE"
+              $COMPOSE up -d app || true
+              docker start novacart_frontend || true
+              exit 1
+            fi
+
+            echo "==> New Next.js storefront is serving port 80."
+            echo "==> Stopping old API and database containers; preserving all old volumes."
+            docker stop novacart_backend novacart_db || true
+            echo "==> Final container status"
+            docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+            echo "==> Admin login details saved with owner-only permissions at $HOME/novacart-admin-credentials.txt"
